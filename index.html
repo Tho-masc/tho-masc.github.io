@@ -1797,7 +1797,23 @@
       if (!x || !x.price) { showToast('Pas de prix Cardmarket pour cette carte', 'bg-amber-400'); return; }
       PX.cur = { tcgdexId: x.id, prixMarche: x.price.prix, prixMarcheMaj: x.price.maj }; PX.cands = []; pxRender();
     }
-    function pxApply() { if (!PX.cur.prixMarche) return; $s('f_prixEstime').value = PX.cur.prixMarche; showToast('Prix estimé mis à jour : pense à enregistrer'); }
+    function pxApply() {
+  if (!PX.cur || !PX.cur.prixMarche) {
+    showToast('Aucun prix du marché disponible', 'bg-amber-400');
+    return;
+  }
+
+  const input = $s('f_prixEstime');
+  if (!input) {
+    showToast('Champ « Cote (€) » introuvable', 'bg-rose-500');
+    return;
+  }
+
+  input.value = String(PX.cur.prixMarche);
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+  showToast(`Cote mise à jour à ${formatEuro(PX.cur.prixMarche)} : enregistre la carte`);
+}
     async function pxRefreshAll() {
       if (!navigator.onLine) { showToast('Connexion internet requise', 'bg-rose-500'); return; }
       const today = getTodayStr(), todo = cards.filter(c => pxIsPoke(c) && c.statut !== 'Vendu' && c.pxCheckedAt !== today);
