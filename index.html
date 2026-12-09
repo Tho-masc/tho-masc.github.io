@@ -134,6 +134,7 @@
       border-right: 1px solid rgba(148, 163, 184, 0.18);
       box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.75);
     }
+    #mobileBottomNav:not(.hidden) + #siteFooter { padding-bottom: calc(6rem + var(--sab)); }
     body.force-mobile #mobileBottomNav {
       max-width: 440px;
       left: 50%;
@@ -875,6 +876,32 @@
       </div>
     </nav>
 
+    <!-- =================================================================== -->
+    <!-- PIED DE PAGE : version, mentions légales, confidentialité…          -->
+    <!-- =================================================================== -->
+    <footer id="siteFooter" class="max-w-[1560px] w-full mx-auto px-3.5 sm:px-6 pt-2 pb-6">
+      <div class="border-t border-slate-200 dark:border-obs-border pt-5 space-y-3 text-xs text-slate-500 dark:text-slate-400">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+          <div>
+            <p class="font-bold text-slate-700 dark:text-slate-200 text-sm">TCG Manager</p>
+            <p>Tri, rangement &amp; vente de cartes à collectionner.</p>
+          </div>
+          <nav aria-label="Informations légales" class="flex flex-wrap gap-x-4 gap-y-1.5 font-semibold">
+            <button type="button" onclick="openLegal('mentions')" class="hover:text-obs-orange hover:underline">Mentions légales</button>
+            <button type="button" onclick="openLegal('confidentialite')" class="hover:text-obs-orange hover:underline">Confidentialité</button>
+            <button type="button" onclick="openLegal('cgu')" class="hover:text-obs-orange hover:underline">Conditions d'utilisation</button>
+            <button type="button" onclick="openLegal('stockage')" class="hover:text-obs-orange hover:underline">Cookies &amp; stockage</button>
+            <a id="footContact" href="#" onclick="return footContact(event)" class="hover:text-obs-orange hover:underline">Contact</a>
+          </nav>
+        </div>
+        <p class="text-[11px] leading-relaxed">Site indépendant, non affilié à Nintendo, The Pokémon Company, Bandai, Konami, Cardmarket, Vinted ou eBay. Les noms de cartes et marques appartiennent à leurs propriétaires respectifs. Les prix du marché sont fournis à titre indicatif.</p>
+        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+          <p>© <span id="footYear">2026</span> TCG Manager · Tous droits réservés</p>
+          <p class="font-mono"><span id="footVersion">v0.4.2</span> · <span id="footBuild"></span> · <span id="footNet" class="font-semibold">en ligne</span></p>
+        </div>
+      </div>
+    </footer>
+
   </div>
 
   <!-- ===================================================================== -->
@@ -1027,8 +1054,9 @@
                 <button type="button" onclick="pxLookup()" class="tap-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-500 text-white">Rechercher</button>
               </div>
               <p id="pxInfo" class="text-xs text-slate-500 dark:text-slate-400">Pas encore de prix du marché pour cette carte.</p>
+              <p id="pxEstDate" class="text-xs text-slate-500 dark:text-slate-400 hidden"></p>
               <div id="pxPick" class="space-y-1.5"></div>
-              <button id="pxApply" type="button" onclick="pxApply()" class="tap-btn hidden w-full py-2 rounded-lg text-xs font-bold border border-slate-200 dark:border-obs-border">Utiliser comme prix estimé</button>
+              <button id="pxApplyBtn" type="button" onclick="pxUseEstimate()" class="tap-btn hidden w-full py-2 rounded-lg text-xs font-bold border border-slate-200 dark:border-obs-border">Utiliser comme prix estimé</button>
             </div>
           </div>
         </div>
@@ -1165,6 +1193,24 @@
       <button onclick="closeInstallModal()" class="tap-btn w-full py-3 rounded-2xl bg-obs-orange text-white font-bold text-sm">
         Compris !
       </button>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL : TEXTES LÉGAUX                                                 -->
+  <!-- ===================================================================== -->
+  <div id="legalModalOverlay" class="fixed inset-0 z-50 overlay-closed flex items-end md:items-center justify-center">
+    <div onclick="closeLegal()" class="overlay-backdrop fixed inset-0 bg-black/65 backdrop-blur-xs"></div>
+    <div style="padding-bottom: calc(16px + var(--sab));" role="dialog" aria-modal="true" aria-labelledby="legalTitle" class="overlay-panel relative z-10 w-full md:max-w-2xl bg-white dark:bg-obs-card rounded-t-3xl md:rounded-3xl border-t md:border border-slate-200 dark:border-obs-border shadow-2xl max-h-[88vh] flex flex-col">
+      <div class="pt-3 pb-3 px-5 border-b border-slate-100 dark:border-obs-border shrink-0">
+        <div class="w-10 h-1.5 rounded-full bg-slate-300 dark:bg-slate-600 mx-auto mb-3 md:hidden"></div>
+        <div class="flex items-center justify-between gap-3">
+          <h3 id="legalTitle" class="text-base font-bold">Mentions légales</h3>
+          <button type="button" onclick="closeLegal()" class="text-xs sm:text-sm font-bold text-obs-orange">Fermer</button>
+        </div>
+        <div id="legalTabs" class="flex gap-1.5 overflow-x-auto mt-3 -mb-1 pb-1"></div>
+      </div>
+      <div id="legalBody" class="p-5 overflow-y-auto text-sm leading-relaxed space-y-3 text-slate-600 dark:text-slate-300"></div>
     </div>
   </div>
 
@@ -1732,7 +1778,7 @@
     }
 
     // ===== Prix du marché (Pokémon) : API gratuite TCGdex → prix Cardmarket (tendance, en euros) =====
-    const PX = { cur: {}, cands: [] };
+    const PX = { cur: {}, cands: [], applied: false, estDate: '' };
     const pxNorm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
     const pxIsPoke = c => pxNorm(c.licence).includes('pokemon');
     const withMarket = (h, c) => c.prixMarche ? h.replace(/<\/div>\s*$/, `<p class="text-[10px] text-slate-400 mt-0.5">Marché ${formatEuro(c.prixMarche)}</p></div>`) : h;
@@ -1772,12 +1818,13 @@
       return out.sort((a, b) => b.score - a.score);
     }
     const pxSure = l => l.length > 0 && !!l[0].price && l[0].score >= 6 && (l.length === 1 || l[0].score > l[1].score);
-    function pxLoad(c) { PX.cur = c && c.prixMarche ? { tcgdexId: c.tcgdexId, prixMarche: c.prixMarche, prixMarcheMaj: c.prixMarcheMaj } : {}; PX.cands = []; pxRender(); }
+    function pxLoad(c) { PX.cur = c && c.prixMarche ? { tcgdexId: c.tcgdexId, prixMarche: c.prixMarche, prixMarcheMaj: c.prixMarcheMaj } : {}; PX.cands = []; PX.applied = false; PX.estDate = (c && c.prixMaj) || ''; pxRender(); }
     function pxData() { return PX.cur.prixMarche ? { tcgdexId: PX.cur.tcgdexId, prixMarche: PX.cur.prixMarche, prixMarcheMaj: PX.cur.prixMarcheMaj } : {}; }
     function pxRender() {
       const i = $s('pxInfo'); if (!i) return; const p = PX.cur;
       i.textContent = p.prixMarche ? `Cardmarket (tendance) : ${formatEuro(p.prixMarche)} · relevé du ${new Date(p.prixMarcheMaj).toLocaleDateString('fr-FR')}` : 'Pas encore de prix du marché pour cette carte.';
-      $s('pxApply').classList.toggle('hidden', !p.prixMarche);
+      $s('pxApplyBtn').classList.toggle('hidden', !p.prixMarche);
+      const ed = $s('pxEstDate'); if (ed) { ed.textContent = PX.estDate ? 'Dernière estimation du prix : ' + new Date(PX.estDate + 'T12:00:00').toLocaleDateString('fr-FR') : ''; ed.classList.toggle('hidden', !PX.estDate); }
       $s('pxPick').innerHTML = PX.cands.map((x, k) => `<button type="button" onclick="pxChoose(${k})" class="tap-btn w-full text-left px-3 py-2 rounded-lg text-xs border border-slate-200 dark:border-obs-border"><b>${esc2(x.nom)}</b> · ${esc2(x.set || '')} ${esc2(x.local)}${x.officiel ? '/' + x.officiel : ''} — ${x.price ? formatEuro(x.price.prix) : 'pas de prix'}</button>`).join('');
     }
     async function pxLookup() {
@@ -1797,7 +1844,13 @@
       if (!x || !x.price) { showToast('Pas de prix Cardmarket pour cette carte', 'bg-amber-400'); return; }
       PX.cur = { tcgdexId: x.id, prixMarche: x.price.prix, prixMarcheMaj: x.price.maj }; PX.cands = []; pxRender();
     }
-    function pxApply() { if (!PX.cur.prixMarche) return; $s('f_prixEstime').value = PX.cur.prixMarche; showToast('Prix estimé mis à jour : pense à enregistrer'); }
+    function pxUseEstimate() {
+      if (!PX.cur.prixMarche) return;
+      const f = $s('f_prixEstime'); if (!f) return;
+      f.value = (Math.round(parseFloat(PX.cur.prixMarche) * 100) / 100).toFixed(2);
+      PX.applied = true; PX.estDate = getTodayStr(); pxRender();
+      showToast('Prix estimé mis à jour : pense à enregistrer');
+    }
     async function pxRefreshAll() {
       if (!navigator.onLine) { showToast('Connexion internet requise', 'bg-rose-500'); return; }
       const today = getTodayStr(), todo = cards.filter(c => pxIsPoke(c) && c.statut !== 'Vendu' && c.pxCheckedAt !== today);
@@ -1826,6 +1879,106 @@
         upd.forEach(c => { c.prixEstime = c.prixMarche; c.prixMaj = today; }); saveState(); refreshAll();
       }
     }
+
+    // ===== Pied de page, version et textes légaux =====
+    const APP_VERSION = '0.4.2';
+    const APP_BUILD = '2026-12-09';
+    // ⚠ À COMPLÉTER avec tes informations réelles (elles s'affichent dans les mentions légales).
+    const SITE_INFO = {
+      editeur: '',   // Nom et prénom (ou raison sociale)
+      statut: '',    // ex. « Particulier » ou « Micro-entrepreneur »
+      siret: '',     // SIRET si tu es immatriculé (sinon laisse vide)
+      adresse: '',   // Adresse postale (ou celle de ta société)
+      email: ''      // Adresse e-mail de contact
+    };
+    const LEGAL = {
+      mentions: { t: 'Mentions légales', h: () => {
+        const v = x => x ? esc2(x) : '<span class="text-amber-500 font-semibold">[à compléter]</span>';
+        return `
+        <h4 class="font-bold text-slate-800 dark:text-white">Éditeur du site</h4>
+        <p>${v(SITE_INFO.editeur)}${SITE_INFO.statut ? ' — ' + esc2(SITE_INFO.statut) : ''}<br>
+        ${SITE_INFO.siret ? 'SIRET : ' + esc2(SITE_INFO.siret) + '<br>' : ''}
+        Adresse : ${v(SITE_INFO.adresse)}<br>
+        E-mail : ${v(SITE_INFO.email)}<br>
+        Directeur de la publication : ${v(SITE_INFO.editeur)}</p>
+        <h4 class="font-bold text-slate-800 dark:text-white">Hébergement</h4>
+        <p>Site hébergé par GitHub Pages — GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, États-Unis (github.com).<br>
+        Comptes et données synchronisées : Supabase (supabase.com).</p>
+        <h4 class="font-bold text-slate-800 dark:text-white">Propriété intellectuelle</h4>
+        <p>Le code, la mise en page et le nom « TCG Manager » sont la propriété de l'éditeur. Les noms de cartes, illustrations et marques cités (Pokémon, Dragon Ball Super Card Game, etc.) appartiennent à leurs détenteurs respectifs ; ce site n'est ni affilié à eux, ni approuvé par eux.</p>
+        <h4 class="font-bold text-slate-800 dark:text-white">Prix et informations</h4>
+        <p>Les prix du marché proviennent du service tiers TCGdex (tendance Cardmarket) et sont fournis à titre indicatif, sans garantie d'exactitude ni de mise à jour. Ils ne constituent pas une offre ni un conseil de vente ou d'achat.</p>
+        <h4 class="font-bold text-slate-800 dark:text-white">Droit applicable</h4>
+        <p>Le site est soumis au droit français.</p>`; } },
+      confidentialite: { t: 'Politique de confidentialité', h: () => {
+        const m = SITE_INFO.email ? esc2(SITE_INFO.email) : '<span class="text-amber-500 font-semibold">[e-mail de contact à compléter]</span>';
+        return `
+        <p>Cette page explique quelles données TCG Manager utilise et pourquoi, conformément au RGPD.</p>
+        <h4 class="font-bold text-slate-800 dark:text-white">Données traitées</h4>
+        <ul class="list-disc pl-5 space-y-1">
+          <li>Compte : adresse e-mail et mot de passe (géré par Supabase Auth, jamais stocké en clair).</li>
+          <li>Ton inventaire : cartes, prix, dates, plateformes, emplacements, notes.</li>
+          <li>Tes photos de cartes (stockage privé, accessible uniquement depuis ton compte).</li>
+          <li>Préférences d'affichage (thème, mode téléphone/PC).</li>
+        </ul>
+        <h4 class="font-bold text-slate-800 dark:text-white">Finalité et base légale</h4>
+        <p>Ces données servent uniquement à faire fonctionner le service : gérer ton inventaire et le synchroniser entre tes appareils (exécution du service, art. 6.1.b du RGPD). Chaque compte a son propre inventaire, non partagé avec les autres utilisateurs.</p>
+        <h4 class="font-bold text-slate-800 dark:text-white">Où sont stockées les données ?</h4>
+        <p>Dans ton navigateur (stockage local) et, si tu es connecté, sur les serveurs de Supabase. Une corbeille (30 jours) et des sauvegardes automatiques sont conservées. Aucune donnée n'est vendue, ni utilisée pour de la publicité ou du profilage.</p>
+        <h4 class="font-bold text-slate-800 dark:text-white">Services tiers</h4>
+        <ul class="list-disc pl-5 space-y-1">
+          <li>Supabase : authentification, base de données et photos (sous-traitant).</li>
+          <li>GitHub Pages : hébergement du site (adresse IP visible lors de la visite).</li>
+          <li>TCGdex (api.tcgdex.net) : lors d'une recherche de prix, le nom et le numéro de la carte sont envoyés ; ton adresse IP est visible par ce service.</li>
+          <li>Tailwind CSS et SheetJS : bibliothèques chargées depuis leurs CDN au démarrage (adresse IP visible).</li>
+        </ul>
+        <h4 class="font-bold text-slate-800 dark:text-white">Durée de conservation</h4>
+        <p>Tant que ton compte existe. À la suppression du compte, tes données sont effacées.</p>
+        <h4 class="font-bold text-slate-800 dark:text-white">Tes droits</h4>
+        <p>Tu peux demander l'accès, la rectification, l'effacement, la portabilité (l'export Excel du site est disponible à tout moment) ou t'opposer à un traitement en écrivant à ${m}. Tu peux aussi saisir la CNIL (cnil.fr) en cas de litige.</p>`; } },
+      cgu: { t: "Conditions d'utilisation", h: () => `
+        <h4 class="font-bold text-slate-800 dark:text-white">Objet</h4>
+        <p>TCG Manager est un outil gratuit d'inventaire et de suivi de ventes de cartes à collectionner. Il ne réalise aucune vente ni transaction : les ventes se font sur les plateformes de ton choix (Vinted, Cardmarket, eBay, etc.), sous ta responsabilité.</p>
+        <h4 class="font-bold text-slate-800 dark:text-white">Compte</h4>
+        <p>Tu es responsable de la confidentialité de ton mot de passe et de l'usage fait de ton compte. Tu t'engages à ne pas utiliser le site pour des contenus illicites ni pour perturber son fonctionnement.</p>
+        <h4 class="font-bold text-slate-800 dark:text-white">Tes données</h4>
+        <p>Ton inventaire t'appartient. Pense à exporter régulièrement ton fichier Excel : le service est fourni « en l'état », sans garantie de disponibilité continue ni d'absence de perte de données.</p>
+        <h4 class="font-bold text-slate-800 dark:text-white">Prix et estimations</h4>
+        <p>Les prix affichés sont indicatifs. L'éditeur ne peut être tenu responsable d'une décision d'achat, de vente ou de fixation de prix prise à partir de ces informations.</p>
+        <h4 class="font-bold text-slate-800 dark:text-white">Évolution du service</h4>
+        <p>Le site peut évoluer, être interrompu ou ces conditions être modifiées ; la version en vigueur est celle affichée ici.</p>` },
+      stockage: { t: 'Cookies & stockage local', h: () => `
+        <p>TCG Manager n'utilise <strong>aucun cookie publicitaire</strong>, aucun outil de mesure d'audience et aucun traceur tiers.</p>
+        <p>Le site enregistre uniquement dans ton navigateur (stockage local) des données strictement nécessaires à son fonctionnement :</p>
+        <ul class="list-disc pl-5 space-y-1">
+          <li>tes cartes et tes préférences (thème, mode d'affichage, emplacements personnalisés) ;</li>
+          <li>ta session de connexion, si tu as un compte ;</li>
+          <li>la corbeille et les sauvegardes automatiques.</li>
+        </ul>
+        <p>Ces éléments ne nécessitent pas de consentement car ils sont indispensables au service que tu demandes. Tu peux les effacer à tout moment depuis les réglages de ton navigateur, mais tu perdras alors les données non synchronisées : exporte ton inventaire avant.</p>` }
+    };
+    let legalCur = 'mentions';
+    function openLegal(key) {
+      legalCur = LEGAL[key] ? key : 'mentions';
+      $s('legalTitle').textContent = LEGAL[legalCur].t;
+      $s('legalBody').innerHTML = LEGAL[legalCur].h() + `<p class="text-[11px] text-slate-400 pt-2">Dernière mise à jour : ${new Date(APP_BUILD + 'T12:00:00').toLocaleDateString('fr-FR')} · version ${APP_VERSION}</p>`;
+      $s('legalBody').scrollTop = 0;
+      $s('legalTabs').innerHTML = Object.keys(LEGAL).map(k => `<button type="button" onclick="openLegal('${k}')" class="tap-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold border ${k === legalCur ? 'bg-obs-orange text-white border-obs-orange' : 'border-slate-200 dark:border-obs-border text-slate-500'}">${LEGAL[k].t}</button>`).join('');
+      $s('legalModalOverlay').classList.remove('overlay-closed');
+    }
+    function closeLegal() { $s('legalModalOverlay').classList.add('overlay-closed'); }
+    function footContact(e) {
+      if (SITE_INFO.email) { e.currentTarget.href = 'mailto:' + SITE_INFO.email; return true; }
+      e.preventDefault(); openLegal('mentions'); return false;
+    }
+    function footNetUi() { const n = document.getElementById('footNet'); if (!n) return; const on = navigator.onLine; n.textContent = on ? 'en ligne' : 'hors ligne'; n.className = 'font-semibold ' + (on ? 'text-emerald-500' : 'text-amber-500'); }
+    (function footInit() {
+      document.getElementById('footVersion').textContent = 'v' + APP_VERSION;
+      document.getElementById('footBuild').textContent = new Date(APP_BUILD + 'T12:00:00').toLocaleDateString('fr-FR');
+      document.getElementById('footYear').textContent = new Date().getFullYear();
+      footNetUi(); window.addEventListener('online', footNetUi); window.addEventListener('offline', footNetUi);
+      document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.getElementById('legalModalOverlay').classList.contains('overlay-closed')) closeLegal(); });
+    })();
 
     // page « Compte » : identité, mode d'affichage et thème
     function cptUi() {
@@ -2601,6 +2754,7 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
     function quickSetSortField(id, field, value) {
       const c = cards.find(x => x.id === id);
       if (!c) return;
+      if (field === 'prixEstime' && (parseFloat(c.prixEstime) || 0) !== (parseFloat(value) || 0)) c.prixMaj = getTodayStr();
       c[field] = value;
       saveState();
       renderFastSortQueue();
@@ -2612,7 +2766,9 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
 
       const estInput = document.getElementById('sortEstInput');
       if (estInput && estInput.value !== '') {
-        c.prixEstime = parseFloat(estInput.value) || 0;
+        const newEst = parseFloat(estInput.value) || 0;
+        if ((parseFloat(c.prixEstime) || 0) !== newEst) c.prixMaj = getTodayStr();
+        c.prixEstime = newEst;
       }
       if (!c.emplacement) c.emplacement = 'Classeur';
 
@@ -3209,6 +3365,12 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
         photos: PH.cur.slice(),
         ...pxData()
       };
+      {
+        const prev = id ? cards.find(x => x.id === id) : null;
+        const prevEst = prev ? (parseFloat(prev.prixEstime) || 0) : 0;
+        const changed = prev ? prevEst !== data.prixEstime : data.prixEstime > 0;
+        data.prixMaj = (PX.applied || changed) ? getTodayStr() : ((prev && prev.prixMaj) || '');
+      }
       phCleanup(id);
 
       if (data.emplacement && !prefs.customLocations.includes(data.emplacement)) {
@@ -3456,6 +3618,7 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
               etat: String(pick(row, ['État', 'Etat'])).trim() || 'Proche du neuf',
               qte: parseInt(pick(row, ['Qté', 'Quantité'])) || 1,
               prixEstime: toNum(pick(row, ['Prix unitaire estimé (€)', 'Prix estimé', 'Estimation'])) || 0,
+              prixMaj: parseDateCell(pick(row, ['Date dernière estimation', 'Date de dernière estimation'])),
               statut: statut,
               plateforme: String(pick(row, ['Plateforme'])).trim(),
               prixAffiche: toNum(pick(row, ['Prix affiché (€)', 'Prix affiché'])),
@@ -3537,6 +3700,7 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
           'État': c.etat,
           'Qté': c.qte,
           'Prix unitaire estimé (€)': c.prixEstime || 0,
+          'Date dernière estimation': c.prixMaj || '',
           'Valeur totale (€)': lineTotalEstime(c),
           'Statut': c.statut,
           'Plateforme': c.plateforme,
