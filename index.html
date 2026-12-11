@@ -143,11 +143,6 @@
   </style>
 </head>
 <body class="bg-[#F3F4F8] text-slate-900 dark:bg-obs-bg dark:text-white antialiased selection:bg-obs-orange selection:text-white transition-colors duration-200">
-  <form name="demande-acces" method="POST" data-netlify="true" netlify-honeypot="bot-field" hidden>
-    <input type="hidden" name="form-name" value="demande-acces" />
-    <input name="bot-field" /><input type="email" name="email" /><input name="nom" /><textarea name="message"></textarea>
-  </form>
-
   <!-- ===================================================================== -->
   <!-- INLINE SVG ICON DEFINITIONS (ZERO EXTERNAL ICON DEPENDENCY)          -->
   <!-- ===================================================================== -->
@@ -1903,7 +1898,7 @@
         Directeur de la publication : ${v(SITE_INFO.editeur)}</p>
         <h4 class="font-bold text-slate-800 dark:text-white">Hébergement</h4>
         <p>Site hébergé par GitHub Pages — GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, États-Unis (github.com).<br>
-        Comptes et données synchronisées : Supabase (supabase.com).</p>
+        Comptes et données synchronisées : serveur personnel de l'éditeur (logiciel libre Supabase, auto-hébergé).</p>
         <h4 class="font-bold text-slate-800 dark:text-white">Propriété intellectuelle</h4>
         <p>Le code, la mise en page et le nom « TCG Manager » sont la propriété de l'éditeur. Les noms de cartes, illustrations et marques cités (Pokémon, Dragon Ball Super Card Game, etc.) appartiennent à leurs détenteurs respectifs ; ce site n'est ni affilié à eux, ni approuvé par eux.</p>
         <h4 class="font-bold text-slate-800 dark:text-white">Prix et informations</h4>
@@ -1924,10 +1919,11 @@
         <h4 class="font-bold text-slate-800 dark:text-white">Finalité et base légale</h4>
         <p>Ces données servent uniquement à faire fonctionner le service : gérer ton inventaire et le synchroniser entre tes appareils (exécution du service, art. 6.1.b du RGPD). Chaque compte a son propre inventaire, non partagé avec les autres utilisateurs.</p>
         <h4 class="font-bold text-slate-800 dark:text-white">Où sont stockées les données ?</h4>
-        <p>Dans ton navigateur (stockage local) et, si tu es connecté, sur les serveurs de Supabase. Une corbeille (30 jours) et des sauvegardes automatiques sont conservées. Aucune donnée n'est vendue, ni utilisée pour de la publicité ou du profilage.</p>
+        <p>Dans ton navigateur (stockage local) et, si tu es connecté, sur un serveur personnel de l'éditeur (et non chez un prestataire tiers). Une corbeille (30 jours) et des sauvegardes automatiques sont conservées. Aucune donnée n'est vendue, ni utilisée pour de la publicité ou du profilage.</p>
         <h4 class="font-bold text-slate-800 dark:text-white">Services tiers</h4>
         <ul class="list-disc pl-5 space-y-1">
-          <li>Supabase : authentification, base de données et photos (sous-traitant).</li>
+          <li>Supabase : authentification, base de données et photos.</li>
+          <li>Web3Forms (web3forms.com) : acheminement par e-mail des demandes d'accès — adresse e-mail, nom et message saisis dans le formulaire (sous-traitant).</li>
           <li>GitHub Pages : hébergement du site (adresse IP visible lors de la visite).</li>
           <li>TCGdex (api.tcgdex.net) : lors d'une recherche de prix, le nom et le numéro de la carte sont envoyés ; ton adresse IP est visible par ce service.</li>
           <li>Tailwind CSS et SheetJS : bibliothèques chargées depuis leurs CDN au démarrage (adresse IP visible).</li>
@@ -1995,6 +1991,8 @@
       }));
     }
     // ===== Compte & synchro en ligne (Supabase : connexion + règles d'accès par utilisateur) =====
+    // Clé Web3Forms : publique par conception (elle ne sert qu'à envoyer des demandes vers ma boîte e-mail)
+    const WEB3FORMS_KEY = 'a1303425-1f06-4f9a-a96b-824f81ec5c7c';
     const SB_URL = 'https://supabase.thomas-ambulant.synology.me:49443';
     const SB_KEY = 'sb_publishable_NoWbLUBFJ_ik7xIoE0c7x4_vUKYazrS'; // clé publique : sans danger grâce aux règles d'accès
     const SB = { s: JSON.parse(localStorage.getItem('tcg_sb') || 'null'), busy: false, timer: null, snap: null, last: 0 };
@@ -2060,7 +2058,7 @@
       $s('auTabLogin').className = 'tap-btn py-2 rounded-lg text-xs font-bold ' + (!rq ? on : 'text-slate-500');
       $s('auTabReq').className = 'tap-btn py-2 rounded-lg text-xs font-bold ' + (rq ? on : 'text-slate-500');
       $s('auTitle').textContent = pw ? 'Choisis ton mot de passe' : rq ? 'Demander un accès' : 'Connexion à TCG Manager';
-      $s('auHelp').textContent = rq ? 'Laisse ton e-mail : si ta demande est acceptée, tu recevras une invitation pour créer ton mot de passe.' : '';
+      $s('auHelp').textContent = rq ? 'Laisse ton e-mail : si ta demande est acceptée, tu recevras tes accès par e-mail.' : '';
       $s('auEmail').classList.toggle('hidden', pw);
       $s('auName').classList.toggle('hidden', !rq); $s('auMsg').classList.toggle('hidden', !rq); $s('auPw').classList.toggle('hidden', rq);
       $s('auPw').placeholder = pw ? 'Nouveau mot de passe (12 caractères min.)' : 'Mot de passe';
@@ -2076,12 +2074,15 @@
       if (Date.now() - (parseInt(localStorage.getItem('tcg_req_at')) || 0) < 60000) { err.textContent = 'Demande déjà envoyée, patiente une minute.'; return; }
       $s('auGo').disabled = true;
       try {
-        const r = await fetch('/', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-          body: new URLSearchParams({ 'form-name': 'demande-acces', email, nom: $s('auName').value.trim(), message: $s('auMsg').value.trim(), 'bot-field': $s('auBot').value }).toString() });
-        if (!r.ok) throw new Error(r.status);
+        if (!$s('auBot').value) {
+          const r = await fetch('https://api.web3forms.com/submit', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({ access_key: WEB3FORMS_KEY, subject: "TCG Manager : demande d'accès", from_name: 'TCG Manager', email, name: $s('auName').value.trim(), message: $s('auMsg').value.trim() }) });
+          const j = await r.json().catch(() => null);
+          if (!r.ok || !j || j.success !== true) throw new Error(r.status);
+        }
         localStorage.setItem('tcg_req_at', String(Date.now()));
         err.className = 'text-xs min-h-[1rem] text-emerald-500';
-        err.textContent = '✓ Demande envoyée. Tu recevras une invitation par e-mail si elle est acceptée.';
+        err.textContent = '✓ Demande transmise. Si elle est acceptée, tu recevras tes accès par e-mail.';
         $s('auName').value = ''; $s('auMsg').value = '';
       } catch (e) { err.textContent = "Envoi impossible pour le moment, réessaie plus tard."; }
       $s('auGo').disabled = false;
