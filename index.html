@@ -1995,8 +1995,8 @@
       }));
     }
     // ===== Compte & synchro en ligne (Supabase : connexion + règles d'accès par utilisateur) =====
-    const SB_URL = 'https://embiyzorqogxxjqypbip.supabase.co';
-    const SB_KEY = 'sb_publishable_aBLzDPVOumtKMKbamcDlNw_G_oi5syM'; // clé publique : sans danger grâce aux règles d'accès
+    const SB_URL = 'https://supabase.thomas-ambulant.synology.me:49443';
+    const SB_KEY = 'sb_publishable_NoWbLUBFJ_ik7xIoE0c7x4_vUKYazrS'; // clé publique : sans danger grâce aux règles d'accès
     const SB = { s: JSON.parse(localStorage.getItem('tcg_sb') || 'null'), busy: false, timer: null, snap: null, last: 0 };
     const $s = id => document.getElementById(id);
     const sbH = tok => ({ apikey: SB_KEY, 'Content-Type': 'application/json', ...(tok ? { Authorization: 'Bearer ' + tok } : {}) });
