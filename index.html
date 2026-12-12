@@ -2,7 +2,7 @@
 <html lang="fr" class="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 
   <!-- Mobile iOS / Android Web App Metadata -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1480,10 +1480,14 @@
       if (notify) showToast("16 cartes d'exemple chargées !");
     }
 
-    function clearDatabase() {
+    async function clearDatabase() {
       if (!confirm(`Vider toute la base (${cards.length} lignes) ?\n\nPense à exporter une sauvegarde avant : cette action est irréversible.`)) return;
       if (SB.s && prompt("Cette action supprimera aussi les cartes de ton compte, sur tous tes appareils.\n\nTape VIDER pour confirmer :") !== 'VIDER') return;
-      if (SB.s) sbSnapshot('avant vidage');
+      if (SB.s && cards.length) {
+        showToast('Sauvegarde en ligne avant vidage…');
+        const ok = await sbSnapshot('avant vidage');
+        if (!ok && !confirm("⚠ La sauvegarde en ligne a échoué.\n\nVider quand même ? Les cartes ne seront récupérables que depuis la corbeille de cet appareil.")) return;
+      }
       trashAdd(cards.slice());
       cards = [];
       prefs.sourceLabel = "Base vide";
@@ -1572,7 +1576,7 @@
         document.body.appendChild(bar);
       }
       $s('selCount').textContent = INV.sel.size + (INV.sel.size > 1 ? ' sélectionnées' : ' sélectionnée');
-      $s('selLoc').innerHTML = '<option value="">Emplacement…</option><option value="__none">Non rangé</option>' + getAllLocations().map(l => `<option value="${String(l).replace(/"/g, '&quot;')}">${l}</option>`).join('');
+      $s('selLoc').innerHTML = '<option value="">Emplacement…</option><option value="__none">Non rangé</option>' + getAllLocations().map(l => `<option value="${esc2(l)}">${esc2(l)}</option>`).join('');
     }
     function selApply(field, el) {
       const v = el.value; el.value = '';
@@ -1726,10 +1730,11 @@
       if (!confirm(`Vider définitivement la corbeille (${t.length} cartes) ?\n\nLes photos associées seront supprimées.`)) return;
       trashSave([]); phPurge(t.map(x => x.card)); trashUi(); trashOpen();
     }
-    async function sbSnapshot(motif) {
-      if (!SB.s || !cards.length) return false;
+    async function sbSnapshot(motif, data) {
+      const src = data || cards;
+      if (!SB.s || !src.length) return false;
       try {
-        const snap = JSON.parse(JSON.stringify(cards));
+        const snap = JSON.parse(JSON.stringify(src));
         await sbFetch('/rest/v1/sauvegardes', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ nb_cartes: snap.length, motif, data: snap }) });
         const old = await sbFetch('/rest/v1/sauvegardes?select=id&order=created_at.desc&offset=8&limit=100');
         if (old.length) await sbFetch('/rest/v1/sauvegardes?id=in.(' + old.map(o => o.id).join(',') + ')', { method: 'DELETE' });
@@ -1767,7 +1772,8 @@
       try {
         const r = await sbFetch('/rest/v1/sauvegardes?id=eq.' + id + '&select=data,created_at,nb_cartes'); if (!r.length) return;
         if (!confirm(`Remplacer ton inventaire actuel (${cards.length} lignes) par la sauvegarde du ${new Date(r[0].created_at).toLocaleString('fr-FR')} (${r[0].nb_cartes} lignes) ?\n\nUne sauvegarde de l'état actuel est créée avant.`)) return;
-        await sbSnapshot('avant restauration');
+        const okSnap = await sbSnapshot('avant restauration');
+        if (!okSnap && !confirm("⚠ La sauvegarde de l'état actuel a échoué.\n\nRestaurer quand même ? L'inventaire actuel ne pourra plus être récupéré.")) return;
         cards = r[0].data; saveState(); refreshAll(); showToast('Sauvegarde restaurée'); $s('snapModal') && $s('snapModal').remove();
       } catch (e) { showToast('Restauration impossible : ' + e.message, 'bg-rose-500'); }
     }
@@ -1876,8 +1882,8 @@
     }
 
     // ===== Pied de page, version et textes légaux =====
-    const APP_VERSION = '0.4.2';
-    const APP_BUILD = '2026-12-09';
+    const APP_VERSION = '0.4.3';
+    const APP_BUILD = '2026-12-12';
     // ⚠ À COMPLÉTER avec tes informations réelles (elles s'affichent dans les mentions légales).
     const SITE_INFO = {
       editeur: '',   // Nom et prénom (ou raison sociale)
@@ -2005,7 +2011,7 @@
       if (auth) await sbFresh();
       const r = await fetch(SB_URL + path, { ...opt, headers: { ...sbH(auth && SB.s ? SB.s.access_token : null), ...(opt.headers || {}) } });
       const t = await r.text(); let j = null; try { j = t ? JSON.parse(t) : null; } catch (e) { j = t; }
-      if (!r.ok) throw new Error((j && (j.msg || j.message || j.error_description || j.error)) || r.status);
+      if (!r.ok) { const er = new Error((j && (j.msg || j.message || j.error_description || j.error)) || r.status); er.status = r.status; throw er; }
       return j;
     }
     function sbStore(t, u) {
@@ -2016,7 +2022,7 @@
     async function sbFresh() {
       if (!SB.s || Date.now() < SB.s.exp) return;
       try { sbStore(await sbFetch('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: JSON.stringify({ refresh_token: SB.s.refresh_token }) }, false)); }
-      catch (e) { if (navigator.onLine) { SB.s = null; localStorage.removeItem('tcg_sb'); demoEnter(); sbUi(); sbOpenAuth('login'); } throw e; }
+      catch (e) { if (navigator.onLine && e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429) { SB.s = null; localStorage.removeItem('tcg_sb'); demoEnter(); sbUi(); sbOpenAuth('login'); } throw e; }
     }
     function sbMsg(t) { $s('sbStatus').textContent = t; }
     function sbUi() {
@@ -2101,8 +2107,21 @@
         $s('authOverlay').classList.add('hidden'); $s('auPw').value = ''; showToast('Mot de passe enregistré'); sbSync();
       } catch (e) { $s('auErr').textContent = e.message; }
     }
-    function sbLogout() {
-      const del = confirm("Te déconnecter ?\n\nOK = déconnecter ET effacer les cartes de cet appareil (recommandé sur un appareil partagé)\nAnnuler = rester connecté");
+    function sbPending() {
+      if (!SB.s) return 0;
+      let snap = SB.snap; if (!snap) { try { snap = JSON.parse(localStorage.getItem('tcg_sb_snap_' + SB.s.uid) || 'null'); } catch (e) {} }
+      if (!snap) return cards.length;
+      const ids = new Set(cards.map(c => c.id));
+      return cards.filter(c => snap[c.id] === undefined || snap[c.id] !== sbJ(c)).length + Object.keys(snap).filter(id => !ids.has(id)).length;
+    }
+    async function sbLogout() {
+      clearTimeout(SB.timer);
+      if (SB.s && navigator.onLine) {
+        for (let k = 0; SB.busy && k < 25; k++) await new Promise(r => setTimeout(r, 200));
+        await sbSync();
+      }
+      const pend = sbPending();
+      const del = confirm((pend ? `⚠ ${pend} modification${pend > 1 ? 's' : ''} pas encore synchronisée${pend > 1 ? 's' : ''} ${pend > 1 ? 'seront perdues' : 'sera perdue'} si tu effaces les données de cet appareil.\n\n` : '') + "Te déconnecter ?\n\nOK = déconnecter ET effacer les cartes de cet appareil (recommandé sur un appareil partagé)\nAnnuler = rester connecté");
       if (!del) return;
       if (SB.s) localStorage.removeItem('tcg_sb_snap_' + SB.s.uid);
       localStorage.removeItem(CARDS_STORAGE_KEY); localStorage.removeItem('tcg_sb'); localStorage.removeItem(TRASH_KEY);
@@ -2138,6 +2157,11 @@
         }
         const rm = new Map(remote.map(r => [r.id, r])), lm = new Map(cards.map(c => [c.id, c]));
         const up = [], del = []; let changed = false;
+        const keepLocal = new Set();
+        const lost = cards.filter(c => !rm.has(c.id) && snap[c.id] !== undefined && sbJ(c) === snap[c.id]);
+        if (lost.length >= 10 && lost.length > cards.length * 0.3 &&
+            !confirm(`Le serveur ne contient plus ${lost.length} cartes que cet appareil possède encore.\n\nElles ont été supprimées depuis un autre appareil, ou la base du serveur a été restaurée.\n\nOK = les retirer de cet appareil\nAnnuler = les garder et les renvoyer vers le serveur`))
+          lost.forEach(c => keepLocal.add(c.id));
         for (const r of remote) {
           const c = lm.get(r.id), sn = snap[r.id], rj = sbJ(r.data);
           if (!c) { if (sn !== undefined) del.push(r.id); else { cards.push({ ...r.data, maj: Date.parse(r.updated_at) }); changed = true; } continue; }
@@ -2148,7 +2172,7 @@
         }
         for (const c of cards.slice()) {
           if (rm.has(c.id)) continue;
-          if (snap[c.id] !== undefined && sbJ(c) === snap[c.id]) { cards.splice(cards.indexOf(c), 1); changed = true; } else up.push(c);
+          if (snap[c.id] !== undefined && sbJ(c) === snap[c.id] && !keepLocal.has(c.id)) { cards.splice(cards.indexOf(c), 1); changed = true; } else up.push(c);
         }
         for (let i = 0; i < up.length; i += 300)
           await sbFetch('/rest/v1/cartes?on_conflict=user_id,id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
@@ -2505,7 +2529,7 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
         .map(([lic, d]) => `
           <div class="py-3 flex items-center justify-between gap-2">
             <div class="min-w-0">
-              <p class="text-xs sm:text-sm font-bold truncate">${lic}</p>
+              <p class="text-xs sm:text-sm font-bold truncate">${esc2(lic)}</p>
               <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                 ${d.qty} carte${d.qty > 1 ? 's' : ''} · Vendu : <span class="text-emerald-500 font-semibold">${formatEuro(d.sold)}</span>
               </p>
@@ -2549,7 +2573,7 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
           return `
             <div class="p-3 rounded-xl bg-slate-50 dark:bg-obs-elevated/60 border border-slate-200/60 dark:border-obs-border">
               <div class="flex items-center justify-between text-xs font-bold mb-1.5">
-                <span class="truncate pr-2">${name}</span>
+                <span class="truncate pr-2">${esc2(name)}</span>
                 <span class="font-mono text-slate-500 shrink-0">${d.total} carte${d.total > 1 ? 's' : ''}</span>
               </div>
               <div class="w-full h-1.5 rounded-full bg-slate-200 dark:bg-obs-bg overflow-hidden mb-1.5">
@@ -2584,7 +2608,7 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
         .map(([p, d]) => `
           <div class="p-3 rounded-xl bg-slate-50 dark:bg-obs-elevated/60 border border-slate-200/60 dark:border-obs-border flex items-center justify-between">
             <div>
-              <p class="text-xs font-bold">${p}</p>
+              <p class="text-xs font-bold">${esc2(p)}</p>
               <p class="text-[11px] text-slate-500">${d.active} en vente · ${d.sold} vendue${d.sold > 1 ? 's' : ''}</p>
             </div>
             <span class="font-mono text-xs font-extrabold text-emerald-500">${formatEuro(d.rev)}</span>
@@ -2696,16 +2720,16 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
 
           <div class="space-y-1">
             <div class="flex items-center gap-2 flex-wrap">
-              <span class="text-xs font-bold text-obs-orange uppercase tracking-wider">${c.licence}</span>
-              ${c.set ? `<span class="text-xs text-slate-400">· ${c.set}</span>` : ''}
-              ${c.rarete ? `<span class="px-2 py-0.5 rounded-md text-[11px] bg-purple-500/10 text-purple-500 font-semibold">${c.rarete}</span>` : ''}
+              <span class="text-xs font-bold text-obs-orange uppercase tracking-wider">${esc2(c.licence)}</span>
+              ${c.set ? `<span class="text-xs text-slate-400">· ${esc2(c.set)}</span>` : ''}
+              ${c.rarete ? `<span class="px-2 py-0.5 rounded-md text-[11px] bg-purple-500/10 text-purple-500 font-semibold">${esc2(c.rarete)}</span>` : ''}
             </div>
             <h3 class="text-xl sm:text-2xl font-extrabold tracking-tight">
-              ${c.nom}
-              ${c.numero ? `<span class="text-sm font-mono font-normal text-slate-400 ml-1.5">${c.numero}</span>` : ''}
+              ${esc2(c.nom)}
+              ${c.numero ? `<span class="text-sm font-mono font-normal text-slate-400 ml-1.5">${esc2(c.numero)}</span>` : ''}
               ${(c.qte || 1) > 1 ? `<span class="ml-2 px-2 py-0.5 rounded-lg text-xs font-mono bg-obs-orange/15 text-obs-orange">×${c.qte}</span>` : ''}
             </h3>
-            ${c.notes ? `<p class="text-xs text-slate-500 dark:text-slate-400 italic pt-1">"${c.notes}"</p>` : ''}
+            ${c.notes ? `<p class="text-xs text-slate-500 dark:text-slate-400 italic pt-1">"${esc2(c.notes)}"</p>` : ''}
           </div>
 
           <div class="space-y-2">
@@ -2723,9 +2747,9 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
             <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">2. Emplacement de rangement</label>
             <div class="flex flex-wrap gap-2">
               ${locations.map(loc => `
-                <button type="button" onclick="quickSetSortField('${c.id}', 'emplacement', '${loc.replace(/'/g, "\\'")}')" class="tap-btn py-2 px-3 rounded-xl text-xs font-semibold border flex items-center gap-1.5 ${c.emplacement === loc ? 'bg-sky-600 text-white border-sky-600 shadow-xs' : 'bg-slate-50 dark:bg-obs-elevated border-slate-200 dark:border-obs-border text-slate-700 dark:text-slate-300'}">
+                <button type="button" data-loc="${esc2(loc)}" onclick="quickSetSortField('${c.id}', 'emplacement', this.dataset.loc)" class="tap-btn py-2 px-3 rounded-xl text-xs font-semibold border flex items-center gap-1.5 ${c.emplacement === loc ? 'bg-sky-600 text-white border-sky-600 shadow-xs' : 'bg-slate-50 dark:bg-obs-elevated border-slate-200 dark:border-obs-border text-slate-700 dark:text-slate-300'}">
                   <svg class="w-3.5 h-3.5"><use href="#ic-folder"/></svg>
-                  <span>${loc}</span>
+                  <span>${esc2(loc)}</span>
                 </button>
               `).join('')}
             </div>
@@ -2826,22 +2850,22 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
                     <svg class="w-4 h-4"><use href="#ic-folder"/></svg>
                   </span>
                   <div>
-                    <h4 class="text-sm font-bold">${loc}</h4>
+                    <h4 class="text-sm font-bold">${esc2(loc)}</h4>
                     <p class="text-[11px] text-slate-500">${totalQty} carte${totalQty > 1 ? 's' : ''}</p>
                   </div>
                 </div>
-                <div class="flex items-center gap-2"><span class="font-mono text-xs font-extrabold">${formatEuro(totalVal)}</span>${loc !== 'Non rangé' ? `<button data-loc="${String(loc).replace(/"/g, '&quot;')}" onclick="deleteLocation(this.dataset.loc)" aria-label="Supprimer l'emplacement" class="tap-btn w-7 h-7 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10">🗑</button>` : ''}</div>
+                <div class="flex items-center gap-2"><span class="font-mono text-xs font-extrabold">${formatEuro(totalVal)}</span>${loc !== 'Non rangé' ? `<button data-loc="${esc2(loc)}" onclick="deleteLocation(this.dataset.loc)" aria-label="Supprimer l'emplacement" class="tap-btn w-7 h-7 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10">🗑</button>` : ''}</div>
               </div>
 
               <div class="divide-y divide-slate-100 dark:divide-obs-border max-h-64 overflow-y-auto mt-2">
                 ${list.length === 0 ? `<p class="py-6 text-center text-xs text-slate-400">Emplacement vide</p>` : list.map(c => `
                   <div class="py-2 flex items-center justify-between gap-2 text-xs">
                     <div class="min-w-0 flex-1">
-                      <p class="font-semibold truncate">${c.nom} <span class="text-slate-400 font-mono text-[10px]">${c.numero || ''}</span></p>
-                      <p class="text-[10px] text-slate-500 truncate">${c.licence} · ${c.statut}</p>
+                      <p class="font-semibold truncate">${esc2(c.nom)} <span class="text-slate-400 font-mono text-[10px]">${esc2(c.numero || '')}</span></p>
+                      <p class="text-[10px] text-slate-500 truncate">${esc2(c.licence)} · ${esc2(c.statut)}</p>
                     </div>
                     <select onchange="moveCardLocation('${c.id}', this.value)" aria-label="Déplacer" class="px-2 py-1 rounded-lg text-[11px] bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border max-w-[120px]">
-                      ${locations.map(targetLoc => `<option value="${targetLoc}" ${c.emplacement === targetLoc ? 'selected' : ''}>→ ${targetLoc}</option>`).join('')}
+                      ${locations.map(targetLoc => `<option value="${esc2(targetLoc)}" ${c.emplacement === targetLoc ? 'selected' : ''}>→ ${esc2(targetLoc)}</option>`).join('')}
                     </select>
                   </div>
                 `).join('')}
@@ -2858,7 +2882,7 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
       c.emplacement = newLoc;
       saveState();
       refreshAll();
-      showToast(`${c.nom} déplacée vers ${newLoc}`);
+      showToast(`${esc2(c.nom)} déplacée vers ${newLoc}`);
     }
 
     // -----------------------------------------------------------------------
@@ -2876,7 +2900,7 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
         const el = document.getElementById(id);
         if (!el) return;
         const prev = el.value;
-        el.innerHTML = `<option value="">${label}</option>` + items.map(i => `<option value="${i}">${i}</option>`).join('');
+        el.innerHTML = `<option value="">${esc2(label)}</option>` + items.map(i => `<option value="${esc2(i)}">${esc2(i)}</option>`).join('');
         if (items.includes(prev)) el.value = prev;
       };
 
@@ -2887,7 +2911,7 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
       fillSelect('invFilterCondition', etats, 'Tous états');
 
       const fillDl = (id, items) => {
-        document.getElementById(id).innerHTML = items.map(i => `<option value="${i}">`).join('');
+        document.getElementById(id).innerHTML = items.map(i => `<option value="${esc2(i)}">`).join('');
       };
       fillDl('dl_licences', uniq([...DEFAULT_OPTIONS.licences, ...lics]));
       fillDl('dl_sets', sets);
@@ -3003,34 +3027,34 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
           let priceCol = `<span class="text-slate-400">—</span>`;
           if (c.statut === 'Vendu') {
             priceCol = `<div class="font-mono font-bold text-emerald-500">${formatEuro(c.prixVendu)}</div>
-                        <div class="text-[10px] text-slate-400">${c.plateforme || ''} ${c.dateVente ? '· ' + c.dateVente : ''}</div>`;
+                        <div class="text-[10px] text-slate-400">${esc2(c.plateforme || '')} ${c.dateVente ? '· ' + c.dateVente : ''}</div>`;
           } else if (c.statut === 'En vente') {
             priceCol = `<div class="font-mono font-bold text-obs-orange">${formatEuro(c.prixAffiche)}</div>
-                        <div class="text-[10px] text-slate-400">${c.plateforme || ''} ${d !== null ? '· ' + d + 'j' : ''} ${al === 'Urgent' ? '🚨' : al === 'À relancer' ? '⚠️' : ''}</div>`;
+                        <div class="text-[10px] text-slate-400">${esc2(c.plateforme || '')} ${d !== null ? '· ' + d + 'j' : ''} ${al === 'Urgent' ? '🚨' : al === 'À relancer' ? '⚠️' : ''}</div>`;
           }
 
           return `
             <tr class="hover:bg-slate-50/90 dark:hover:bg-obs-elevated/40 transition-colors">${INV.selMode ? `<td class="py-3 pl-4 pr-1"><input type="checkbox" aria-label="Sélectionner" class="w-4 h-4" ${INV.sel.has(c.id) ? 'checked' : ''} onchange="selToggle('${c.id}', this.checked)" /></td>` : ''}
               <td class="py-3 px-4">
                 <div class="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                  <span>${phThumb(c)}${c.nom}</span>
-                  ${c.numero ? `<span class="text-[11px] font-mono px-1.5 py-0.2 rounded bg-slate-100 dark:bg-obs-elevated text-slate-500">${c.numero}</span>` : ''}
+                  <span>${phThumb(c)}${esc2(c.nom)}</span>
+                  ${c.numero ? `<span class="text-[11px] font-mono px-1.5 py-0.2 rounded bg-slate-100 dark:bg-obs-elevated text-slate-500">${esc2(c.numero)}</span>` : ''}
                 </div>
-                ${c.notes ? `<p class="text-[11px] text-slate-500 truncate max-w-[210px] mt-0.5">${c.notes}</p>` : ''}
+                ${c.notes ? `<p class="text-[11px] text-slate-500 truncate max-w-[210px] mt-0.5">${esc2(c.notes)}</p>` : ''}
               </td>
               <td class="py-3 px-3">
-                <div class="text-xs font-semibold">${c.licence}</div>
-                <div class="text-[11px] text-slate-500">${c.set || '—'}</div>
+                <div class="text-xs font-semibold">${esc2(c.licence)}</div>
+                <div class="text-[11px] text-slate-500">${esc2(c.set || '—')}</div>
               </td>
               <td class="py-3 px-3">
-                <div class="text-xs">${c.rarete || '—'} · <span class="font-mono font-bold text-slate-400">${c.langue || 'FR'}</span></div>
-                <div class="text-[11px] text-slate-500">${c.etat || '—'}</div>
+                <div class="text-xs">${esc2(c.rarete || '—')} · <span class="font-mono font-bold text-slate-400">${esc2(c.langue || 'FR')}</span></div>
+                <div class="text-[11px] text-slate-500">${esc2(c.etat || '—')}</div>
               </td>
               <td class="py-3 px-2.5 text-center font-mono font-bold">${c.qte || 1}</td>
               <td class="py-3 px-3 text-right font-mono font-semibold">${formatEuro(c.prixEstime)}</td>
               <td class="py-3 px-3">
                 <select onchange="moveCardLocation('${c.id}', this.value)" class="px-2 py-1 rounded-lg text-xs bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border">
-                  ${locations.map(l => `<option value="${l}" ${c.emplacement === l ? 'selected' : ''}>${l}</option>`).join('')}
+                  ${locations.map(l => `<option value="${esc2(l)}" ${c.emplacement === l ? 'selected' : ''}>${esc2(l)}</option>`).join('')}
                 </select>
               </td>
               <td class="py-3 px-3">
@@ -3102,24 +3126,24 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
                 ${INV.selMode ? selBox(c) : ''}${phCover(c)}
                 <div class="min-w-0 flex-1">
                   <div class="flex items-center gap-1.5 flex-wrap">
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${statusBadgeColors[c.statut] || ''}">${c.statut}</span>
-                    ${c.plateforme && c.statut !== 'Vendu' ? `<span class="text-[10px] font-semibold text-slate-400">· ${c.plateforme}</span>` : ''}
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${statusBadgeColors[c.statut] || ''}">${esc2(c.statut)}</span>
+                    ${c.plateforme && c.statut !== 'Vendu' ? `<span class="text-[10px] font-semibold text-slate-400">· ${esc2(c.plateforme)}</span>` : ''}
                     ${c.statut === 'En vente' && d !== null ? `<span class="text-[10px] font-mono ${al === 'Urgent' ? 'text-rose-500 font-bold' : al === 'À relancer' ? 'text-amber-500 font-bold' : 'text-slate-400'}">${d}j</span>` : ''}
                   </div>
                   <h4 class="text-sm font-bold mt-1.5 leading-snug">
-                    ${c.nom}
-                    ${c.numero ? `<span class="text-xs font-mono font-normal text-slate-400 ml-1">${c.numero}</span>` : ''}
+                    ${esc2(c.nom)}
+                    ${c.numero ? `<span class="text-xs font-mono font-normal text-slate-400 ml-1">${esc2(c.numero)}</span>` : ''}
                     ${(c.qte || 1) > 1 ? `<span class="ml-1 px-1.5 py-0.2 rounded text-[11px] font-mono bg-obs-orange/15 text-obs-orange">×${c.qte}</span>` : ''}
                   </h4>
-                  <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">${c.licence}${c.set ? ' · ' + c.set : ''}</p>
+                  <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">${esc2(c.licence)}${c.set ? ' · ' + esc2(c.set) : ''}</p>
                 </div>
                 ${withMarket(priceBlock, c)}
               </div>
 
               <div class="flex items-center justify-between gap-2 text-[11px]">
-                <span class="px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-obs-elevated text-slate-600 dark:text-slate-300">${c.etat || '—'} · ${c.langue || 'FR'}</span>
+                <span class="px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-obs-elevated text-slate-600 dark:text-slate-300">${esc2(c.etat || '—')} · ${esc2(c.langue || 'FR')}</span>
                 <select onchange="moveCardLocation('${c.id}', this.value)" aria-label="Emplacement" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-obs-elevated text-slate-600 dark:text-slate-300 font-semibold">
-                  ${locations.map(l => `<option value="${l}" ${c.emplacement === l ? 'selected' : ''}>📍 ${l}</option>`).join('')}
+                  ${locations.map(l => `<option value="${esc2(l)}" ${c.emplacement === l ? 'selected' : ''}>📍 ${esc2(l)}</option>`).join('')}
                 </select>
               </div>
 
@@ -3243,10 +3267,10 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
               <div class="min-w-0">
                 <div class="flex items-center gap-2">
                   ${badge}
-                  <span class="text-xs font-semibold text-slate-400">${c.plateforme || ''}</span>
+                  <span class="text-xs font-semibold text-slate-400">${esc2(c.plateforme || '')}</span>
                 </div>
-                <h4 class="text-sm font-bold mt-1.5 truncate">${c.nom}</h4>
-                <p class="text-xs text-slate-500 truncate">${c.licence} · ${c.set || ''}</p>
+                <h4 class="text-sm font-bold mt-1.5 truncate">${esc2(c.nom)}</h4>
+                <p class="text-xs text-slate-500 truncate">${esc2(c.licence)} · ${esc2(c.set || '')}</p>
               </div>
               <div class="text-right shrink-0">
                 <p class="text-[10px] text-slate-400">Prix affiché</p>
@@ -3575,7 +3599,7 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
       }
 
       const reader = new FileReader();
-      reader.onload = function(e) {
+      reader.onload = async function(e) {
         try {
           const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
           const sheetName = wb.SheetNames.find(n => n.toLowerCase().includes('inventaire')) || wb.SheetNames[0];
@@ -3637,6 +3661,7 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
             return;
           }
 
+          const beforeImport = (SB.s && cards.length) ? JSON.parse(JSON.stringify(cards)) : null;
           if (cards.length > 0) {
             const fusion = confirm(`Ton inventaire contient déjà ${cards.length} lignes.\n\nOK = FUSIONNER avec le fichier (les quantités identiques s'additionnent)\nAnnuler = autres options`);
             if (fusion) {
@@ -3653,7 +3678,10 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
               return;
             }
           }
-          if (SB.s && cards.length) sbSnapshot('avant import');
+          if (beforeImport) {
+            const okSnap = await sbSnapshot('avant import', beforeImport);
+            if (!okSnap && !confirm("⚠ La sauvegarde en ligne avant import a échoué.\n\nImporter quand même ?")) { cards = beforeImport; showToast('Import annulé', 'bg-amber-400'); refreshAll(); return; }
+          }
           cards = imported;
           prefs.sourceLabel = `${file.name} (${cards.length} lignes)`;
           saveState();
