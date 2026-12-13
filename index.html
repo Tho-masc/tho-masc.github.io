@@ -11,13 +11,15 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#090B10" />
 
-  <!-- Embedded SVG App Icon -->
-  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Cdefs%3E%3ClinearGradient id='bg' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23FF6B00'/%3E%3Cstop offset='100%25' stop-color='%23D9480F'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='180' height='180' rx='40' fill='url(%23bg)'/%3E%3Crect x='46' y='34' width='76' height='108' rx='12' fill='none' stroke='white' stroke-width='8'/%3E%3Crect x='58' y='44' width='76' height='108' rx='12' fill='%23090B10' fill-opacity='0.28' stroke='white' stroke-width='7'/%3E%3Ccircle cx='96' cy='98' r='15' fill='none' stroke='white' stroke-width='7'/%3E%3C/svg%3E" />
+  <!-- Icônes et manifest PWA -->
+  <link rel="apple-touch-icon" href="icon-180.png" />
+  <link rel="icon" type="image/png" href="icon-192.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
 
   <title>TCG Manager — Tri, Rangement & Vente</title>
 
   <!-- Tailwind CSS via CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <!-- SheetJS (XLSX) via CDN for Excel .xlsx / .xls / .csv Import & Export -->
   <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
 
@@ -892,7 +894,7 @@
         <p class="text-[11px] leading-relaxed">Site indépendant, non affilié à Nintendo, The Pokémon Company, Bandai, Konami, Cardmarket, Vinted ou eBay. Les noms de cartes et marques appartiennent à leurs propriétaires respectifs. Les prix du marché sont fournis à titre indicatif.</p>
         <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
           <p>© <span id="footYear">2026</span> TCG Manager · Tous droits réservés</p>
-          <p class="font-mono"><span id="footVersion">v0.4.2</span> · <span id="footBuild"></span> · <span id="footNet" class="font-semibold">en ligne</span></p>
+          <p class="font-mono"><button type="button" id="footVersion" onclick="openPatchNotes()" title="Voir les nouveautés" class="hover:text-obs-orange hover:underline">v0.4.2</button> · <span id="footBuild"></span> · <span id="footNet" class="font-semibold">en ligne</span></p>
         </div>
       </div>
     </footer>
@@ -1882,8 +1884,8 @@
     }
 
     // ===== Pied de page, version et textes légaux =====
-    const APP_VERSION = '0.4.3';
-    const APP_BUILD = '2026-12-12';
+    const APP_VERSION = '0.4.4';
+    const APP_BUILD = '2026-12-13';
     // ⚠ À COMPLÉTER avec tes informations réelles (elles s'affichent dans les mentions légales).
     const SITE_INFO = {
       editeur: '',   // Nom et prénom (ou raison sociale)
@@ -1965,10 +1967,45 @@
       $s('legalTitle').textContent = LEGAL[legalCur].t;
       $s('legalBody').innerHTML = LEGAL[legalCur].h() + `<p class="text-[11px] text-slate-400 pt-2">Dernière mise à jour : ${new Date(APP_BUILD + 'T12:00:00').toLocaleDateString('fr-FR')} · version ${APP_VERSION}</p>`;
       $s('legalBody').scrollTop = 0;
+      $s('legalTabs').classList.remove('hidden');
       $s('legalTabs').innerHTML = Object.keys(LEGAL).map(k => `<button type="button" onclick="openLegal('${k}')" class="tap-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold border ${k === legalCur ? 'bg-obs-orange text-white border-obs-orange' : 'border-slate-200 dark:border-obs-border text-slate-500'}">${LEGAL[k].t}</button>`).join('');
       $s('legalModalOverlay').classList.remove('overlay-closed');
     }
     function closeLegal() { $s('legalModalOverlay').classList.add('overlay-closed'); }
+
+    // Notes de version : une entrée par version, la plus récente en premier (à tenir à jour avec CHANGELOG.md).
+    const PATCH_NOTES = [
+      { v: '0.4.4', d: '2026-12-13', titre: 'Installation et hors-ligne', sections: [
+        { t: 'Nouveautés', i: [
+          "L'appli s'ouvre maintenant même sans connexion internet. La synchronisation reprend dès que le réseau revient.",
+          "Installation sur l'écran d'accueil améliorée, avec une icône adaptée à l'iPhone et à Android.",
+          "Cette fenêtre « Nouveautés », accessible en touchant le numéro de version en bas de page."
+        ] },
+        { t: 'Modifié', i: ["Le chargement du style de l'appli est stabilisé (version fixe)."] }
+      ] },
+      { v: '0.4.3', d: '2026-12-12', titre: 'Sécurité et fiabilité', sections: [
+        { t: 'Corrigé', i: [
+          "Les noms, notes et autres textes de tes cartes s'affichent désormais en toute sécurité : un texte contenant du code ne peut plus s'exécuter.",
+          "Vider la base, restaurer une sauvegarde ou importer un fichier : l'appli vérifie d'abord que la sauvegarde en ligne a réussi et te prévient dans le cas contraire.",
+          "Import en mode fusion : la sauvegarde « avant import » contient bien l'état d'origine.",
+          "À la déconnexion, tes modifications sont d'abord synchronisées, avec un avertissement s'il en reste.",
+          "Une panne du serveur ou du réseau ne te déconnecte plus.",
+          "Si le serveur a perdu un grand nombre de cartes, l'appli te demande confirmation avant de les retirer de ton appareil."
+        ] },
+        { t: 'Modifié', i: ["Le zoom par pincement n'est plus bloqué."] }
+      ] }
+    ];
+    function openPatchNotes() {
+      $s('legalTitle').textContent = 'Nouveautés';
+      $s('legalTabs').classList.add('hidden');
+      $s('legalTabs').innerHTML = '';
+      $s('legalBody').innerHTML = PATCH_NOTES.map(n => `
+        <h4 class="font-bold text-slate-800 dark:text-white">Version ${esc2(n.v)} · ${new Date(n.d + 'T12:00:00').toLocaleDateString('fr-FR')}</h4>
+        <p class="text-xs text-slate-400">${esc2(n.titre)}</p>
+        ${n.sections.map(s => `<p><strong>${esc2(s.t)}</strong></p><ul class="list-disc pl-5 space-y-1">${s.i.map(x => `<li>${esc2(x)}</li>`).join('')}</ul>`).join('')}`).join('');
+      $s('legalBody').scrollTop = 0;
+      $s('legalModalOverlay').classList.remove('overlay-closed');
+    }
     function footContact(e) {
       if (SITE_INFO.email) { e.currentTarget.href = 'mailto:' + SITE_INFO.email; return true; }
       e.preventDefault(); openLegal('mentions'); return false;
@@ -3798,6 +3835,12 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
         showToast("Erreur d'initialisation de l'interface", "bg-rose-500");
       }
     });
+  </script>
+  <script>
+    // Service worker : ouverture hors connexion (voir sw.js). Ignoré hors http(s), par ex. en ouvrant le fichier directement.
+    if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+      window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+    }
   </script>
 </body>
 </html>
