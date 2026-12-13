@@ -2,6 +2,18 @@
 
 Chaque version est listée avec ce qui a été ajouté, corrigé ou modifié. Le design n'est jamais modifié sans validation.
 
+## 0.4.5 — 14/12/2026 · Remplissage automatique des cartes Pokémon
+
+**Ajouté**
+- Pour une carte Pokémon, quand on valide le nom, le numéro ou la licence, la recherche TCGdex se lance seule (après 0,6 s) et remplit l'extension, le n° (ex. 143/147) et la rareté.
+- Seuls les champs vides sont remplis : ce que l'utilisateur a tapé n'est jamais écrasé.
+- Si plusieurs cartes (ou une seule peu sûre) correspondent, la liste de choix existante s'affiche. Choisir une carte sans prix Cardmarket remplit quand même les champs.
+
+**Modifié**
+- Message du bouton de recherche manuelle pour une licence non Pokémon : « Recherche automatique disponible pour les Pokémon uniquement ».
+
+**Inchangé** : design, connexion Supabase, synchronisation, service worker.
+
 ## 0.4.4 — 13/12/2026 · Lot 2 : installation et hors-ligne
 
 **Ajouté**

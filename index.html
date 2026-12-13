@@ -1816,7 +1816,7 @@
         const d = await tcgGet('/cards/' + encodeURIComponent(x.id), x.lang); if (!d) continue;
         const setN = pxNorm(d.set && d.set.name), off = d.set && d.set.cardCount && d.set.cardCount.official, p = pxPrice(d);
         const score = (pxNorm(d.name) === nm ? 3 : 1) + (total && off === total ? 3 : 0) + (mySet && setN && (setN.includes(mySet) || mySet.includes(setN)) ? 3 : 0) + (p ? 1 : 0);
-        out.push({ id: d.id, lang: x.lang, nom: d.name, set: d.set && d.set.name, local: d.localId, officiel: off, price: p, score });
+        out.push({ id: d.id, lang: x.lang, nom: d.name, set: d.set && d.set.name, local: d.localId, officiel: off, rarete: d.rarity || '', price: p, score });
       }
       return out.sort((a, b) => b.score - a.score);
     }
@@ -1830,9 +1830,10 @@
       const ed = $s('pxEstDate'); if (ed) { ed.textContent = PX.estDate ? 'Dernière estimation du prix : ' + new Date(PX.estDate + 'T12:00:00').toLocaleDateString('fr-FR') : ''; ed.classList.toggle('hidden', !PX.estDate); }
       $s('pxPick').innerHTML = PX.cands.map((x, k) => `<button type="button" onclick="pxChoose(${k})" class="tap-btn w-full text-left px-3 py-2 rounded-lg text-xs border border-slate-200 dark:border-obs-border"><b>${esc2(x.nom)}</b> · ${esc2(x.set || '')} ${esc2(x.local)}${x.officiel ? '/' + x.officiel : ''} — ${x.price ? formatEuro(x.price.prix) : 'pas de prix'}</button>`).join('');
     }
-    async function pxLookup() {
+    async function pxLookup(auto) {
       const c = { nom: $s('f_nom').value.trim(), set: $s('f_set').value.trim(), numero: $s('f_numero').value.trim(), licence: $s('f_licence').value };
-      if (!pxIsPoke(c)) { showToast('Prix du marché disponible pour les Pokémon uniquement', 'bg-amber-400'); return; }
+      if (auto === true && (!pxIsPoke(c) || !c.nom || !navigator.onLine || PX.cur.prixMarche)) return;
+      if (!pxIsPoke(c)) { showToast('Recherche automatique disponible pour les Pokémon uniquement', 'bg-amber-400'); return; }
       if (!c.nom) { showToast('Renseigne le nom de la carte', 'bg-amber-400'); return; }
       if (!navigator.onLine) { showToast('Connexion internet requise', 'bg-rose-500'); return; }
       $s('pxInfo').textContent = 'Recherche en cours…';
@@ -1842,10 +1843,25 @@
         if (pxSure(l)) pxChoose(0, l); else { PX.cands = l; pxRender(); $s('pxInfo').textContent = 'Plusieurs correspondances : choisis la bonne.'; }
       } catch (e) { $s('pxInfo').textContent = 'Recherche impossible : ' + e.message; }
     }
+    // Remplit uniquement les champs encore vides (ne remplace jamais ce que tu as saisi)
+    function pxFill(x) {
+      const put = (id, v) => { const e = $s(id); if (e && v && !e.value.trim()) { e.value = v; return true; } return false; }, n = [];
+      if (put('f_set', x.set)) n.push('extension');
+      if (put('f_numero', x.local ? x.local + (x.officiel ? '/' + x.officiel : '') : '')) n.push('n°');
+      if (put('f_rarete', x.rarete)) n.push('rareté');
+      return n;
+    }
+    let pxTimer = null;
+    document.addEventListener('change', e => {
+      if (!['f_nom', 'f_numero', 'f_licence'].includes(e.target.id)) return;
+      clearTimeout(pxTimer); pxTimer = setTimeout(() => pxLookup(true), 600);
+    });
     function pxChoose(k, list) {
-      const x = (list || PX.cands)[k];
-      if (!x || !x.price) { showToast('Pas de prix Cardmarket pour cette carte', 'bg-amber-400'); return; }
+      const x = (list || PX.cands)[k]; if (!x) return;
+      const filled = pxFill(x);
+      if (!x.price) { PX.cands = []; pxRender(); showToast(filled.length ? 'Champs remplis (' + filled.join(', ') + ') · pas de prix Cardmarket' : 'Pas de prix Cardmarket pour cette carte', 'bg-amber-400'); return; }
       PX.cur = { tcgdexId: x.id, prixMarche: x.price.prix, prixMarcheMaj: x.price.maj }; PX.cands = []; pxRender();
+      if (filled.length) showToast('Rempli automatiquement : ' + filled.join(', '));
     }
     function pxUseEstimate() {
       if (!PX.cur.prixMarche) return;
@@ -1884,8 +1900,8 @@
     }
 
     // ===== Pied de page, version et textes légaux =====
-    const APP_VERSION = '0.4.4';
-    const APP_BUILD = '2026-12-13';
+    const APP_VERSION = '0.4.5';
+    const APP_BUILD = '2026-12-14';
     // ⚠ À COMPLÉTER avec tes informations réelles (elles s'affichent dans les mentions légales).
     const SITE_INFO = {
       editeur: '',   // Nom et prénom (ou raison sociale)
@@ -1975,6 +1991,13 @@
 
     // Notes de version : une entrée par version, la plus récente en premier (à tenir à jour avec CHANGELOG.md).
     const PATCH_NOTES = [
+      { v: '0.4.5', d: '2026-12-14', titre: 'Remplissage automatique des cartes Pokémon', sections: [
+        { t: 'Nouveautés', i: [
+          "Cartes Pokémon : en saisissant le nom (et le numéro si tu l'as), l'extension, le numéro et la rareté se remplissent automatiquement.",
+          "Seuls les champs vides sont remplis : ce que tu as tapé n'est jamais écrasé. Si plusieurs cartes correspondent, tu choisis dans la liste.",
+          "Les champs sont aussi remplis quand la carte n'a pas de prix Cardmarket."
+        ] }
+      ] },
       { v: '0.4.4', d: '2026-12-13', titre: 'Installation et hors-ligne', sections: [
         { t: 'Nouveautés', i: [
           "L'appli s'ouvre maintenant même sans connexion internet. La synchronisation reprend dès que le réseau revient.",
