@@ -260,7 +260,7 @@
   </div>
 
   <!-- Hidden Universal File Input -->
-  <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" class="hidden" onchange="handleExcelImport(event)" />
+  <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv,.json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv,application/json" class="hidden" onchange="handleExcelImport(event)" />
 
   <!-- ===================================================================== -->
   <!-- UNIFIED ADAPTIVE APP SHELL                                            -->
@@ -749,13 +749,25 @@
           <label for="excelFileInput" class="tap-btn w-full px-5 py-4 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-obs-elevated/50 cursor-pointer">
             <div class="flex items-center gap-3 min-w-0">
               <svg class="w-4 h-4 shrink-0 text-obs-orange"><use href="#ic-upload"/></svg>
-              <div class="min-w-0"><p class="text-sm font-semibold">Importer un fichier Excel</p><p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">.xlsx, .xls ou .csv</p></div>
+              <div class="min-w-0"><p class="text-sm font-semibold">Importer un fichier Excel</p><p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">.xlsx, .xls, .csv ou sauvegarde .json</p></div>
             </div><svg class="w-4 h-4 text-slate-400 shrink-0"><use href="#ic-chevron-right"/></svg>
           </label>
           <button onclick="exportWorkbookXlsx(false)" class="tap-btn w-full px-5 py-4 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-obs-elevated/50">
             <div class="flex items-center gap-3 min-w-0">
               <svg class="w-4 h-4 shrink-0 text-sky-500"><use href="#ic-download"/></svg>
               <div class="min-w-0"><p class="text-sm font-semibold">Exporter en .xlsx</p><p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Inventaire, alertes et tableau de bord</p></div>
+            </div><svg class="w-4 h-4 text-slate-400 shrink-0"><use href="#ic-chevron-right"/></svg>
+          </button>
+          <button onclick="exportCsv()" class="tap-btn w-full px-5 py-4 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-obs-elevated/50">
+            <div class="flex items-center gap-3 min-w-0">
+              <svg class="w-4 h-4 shrink-0 text-sky-500"><use href="#ic-download"/></svg>
+              <div class="min-w-0"><p class="text-sm font-semibold">Exporter en .csv</p><p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Inventaire seul, lisible par Excel et les autres outils</p></div>
+            </div><svg class="w-4 h-4 text-slate-400 shrink-0"><use href="#ic-chevron-right"/></svg>
+          </button>
+          <button onclick="exportJsonBackup()" class="tap-btn w-full px-5 py-4 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-obs-elevated/50">
+            <div class="flex items-center gap-3 min-w-0">
+              <svg class="w-4 h-4 shrink-0 text-sky-500"><use href="#ic-download"/></svg>
+              <div class="min-w-0"><p class="text-sm font-semibold">Sauvegarde complète (.json)</p><p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Toutes les données, pour restaurer fidèlement (hors photos)</p></div>
             </div><svg class="w-4 h-4 text-slate-400 shrink-0"><use href="#ic-chevron-right"/></svg>
           </button>
           <button onclick="exportWorkbookXlsx(true)" class="tap-btn w-full px-5 py-4 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-obs-elevated/50">
@@ -1900,7 +1912,7 @@
     }
 
     // ===== Pied de page, version et textes légaux =====
-    const APP_VERSION = '0.4.5';
+    const APP_VERSION = '0.5.0';
     const APP_BUILD = '2026-12-14';
     // ⚠ À COMPLÉTER avec tes informations réelles (elles s'affichent dans les mentions légales).
     const SITE_INFO = {
@@ -1991,6 +2003,18 @@
 
     // Notes de version : une entrée par version, la plus récente en premier (à tenir à jour avec CHANGELOG.md).
     const PATCH_NOTES = [
+      { v: '0.5.0', d: '2026-12-14', titre: 'Import et export plus sûrs', sections: [
+        { t: 'Nouveautés', i: [
+          "Avant d'importer un fichier, une fenêtre montre ce qui va être ajouté, ce qui existe déjà et les lignes à corriger.",
+          "Trois modes d'import : ajouter seulement les nouvelles cartes (par défaut), additionner les quantités, ou tout remplacer. Réimporter le même fichier ne double plus rien.",
+          "Nouveaux exports : CSV, et sauvegarde complète (.json) qui permet de tout restaurer (hors photos)."
+        ] },
+        { t: 'Corrigé', i: [
+          "Les nombres comme 1.234,56 et les dates comme 15/03/26 sont lus correctement. Une valeur illisible est signalée au lieu d'être remplacée en silence.",
+          "Les lignes sans nom de carte sont ignorées et listées. Un emplacement vide reste « Non rangé » à l'import (plus de « Classeur » imposé).",
+          "Les fichiers CSV avec accents s'importent correctement."
+        ] }
+      ] },
       { v: '0.4.5', d: '2026-12-14', titre: 'Remplissage automatique des cartes Pokémon', sections: [
         { t: 'Nouveautés', i: [
           "Cartes Pokémon : en saisissant le nom (et le numéro si tu l'as), l'extension, le numéro et la rareté se remplissent automatiquement.",
@@ -3639,120 +3663,375 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
       }
     }
 
-    function parseDateCell(val) {
-      if (!val) return '';
-      if (typeof val === 'number') {
-        const d = new Date(Math.floor(val - 25569) * 86400 * 1000);
-        if (!isNaN(d.getTime())) return d.toISOString().split('T')[0];
+    // ===== Import / export : Excel, CSV et sauvegarde complète JSON =====
+    const IMP_STATUTS = ['À trier', 'En stock', 'En vente', 'Vendu'];
+    const IMP_COLS = [
+      { f: 'licence', label: 'Licence', al: ['Licence', 'Jeu', 'Catégorie'] },
+      { f: 'nom', label: 'Nom de la carte', al: ['Nom de la carte', 'Nom', 'Carte'] },
+      { f: 'set', label: 'Extension / Set', al: ['Extension / Set', 'Extension', 'Set'] },
+      { f: 'numero', label: 'N° de carte', al: ['N° de carte', 'N°', 'Numéro'] },
+      { f: 'rarete', label: 'Rareté', al: ['Rareté'] },
+      { f: 'edition', label: 'Édition', al: ['Édition', 'Edition'] },
+      { f: 'langue', label: 'Langue', al: ['Langue'] },
+      { f: 'etat', label: 'État', al: ['État', 'Etat'] },
+      { f: 'qte', label: 'Qté', al: ['Qté', 'Quantité'] },
+      { f: 'prixEstime', label: 'Prix unitaire estimé (€)', al: ['Prix unitaire estimé (€)', 'Prix estimé', 'Estimation'] },
+      { f: 'prixMaj', label: 'Date dernière estimation', al: ['Date dernière estimation', 'Date de dernière estimation'] },
+      { f: 'statut', label: 'Statut', al: ['Statut'] },
+      { f: 'plateforme', label: 'Plateforme', al: ['Plateforme'] },
+      { f: 'prixAffiche', label: 'Prix affiché (€)', al: ['Prix affiché (€)', 'Prix affiché'] },
+      { f: 'dateMiseEnVente', label: 'Date de mise en vente', al: ['Date de mise en vente'] },
+      { f: 'dateRelance', label: 'Date de dernière relance', al: ['Date de dernière relance'] },
+      { f: 'dateVente', label: 'Date de vente', al: ['Date de vente'] },
+      { f: 'prixVendu', label: 'Prix de vente réel (€)', al: ['Prix de vente réel (€)', 'Prix vendu'] },
+      { f: 'emplacement', label: 'Emplacement', al: ['Emplacement'] },
+      { f: 'notes', label: 'Notes', al: ['Notes', 'Note'] }
+    ];
+
+    // Nombre : accepte 1234.56, 1 234,56 €, 1.234,56, 1,234.56 ; renvoie { n, bad }
+    function impNum(v) {
+      if (v === '' || v === null || v === undefined) return { n: null };
+      if (typeof v === 'number') return isFinite(v) ? { n: v } : { n: null, bad: true };
+      let s = String(v).replace(/[\s\u00a0\u202f]/g, '').replace(/€|eur(os?)?/gi, '');
+      if (s === '') return { n: null };
+      if (!/^[-+]?[\d.,]+$/.test(s)) return { n: null, bad: true };
+      const c = s.lastIndexOf(','), d = s.lastIndexOf('.');
+      if (c >= 0 && d >= 0) { const dec = c > d ? ',' : '.'; s = s.replace(dec === ',' ? /\./g : /,/g, '').replace(dec, '.'); }
+      else if (c >= 0) s = (s.match(/,/g).length > 1) ? s.replace(/,/g, '') : s.replace(',', '.');
+      else if (d >= 0 && (s.match(/\./g).length > 1 || /^[-+]?[1-9]\d{0,2}\.\d{3}$/.test(s))) s = s.replace(/\./g, '');
+      const n = parseFloat(s);
+      return isNaN(n) ? { n: null, bad: true } : { n };
+    }
+
+    // Date : accepte jj/mm/aaaa, jj/mm/aa, jj-mm-aaaa, jj.mm.aaaa, aaaa-mm-jj et les numéros de série Excel ; renvoie { v: 'aaaa-mm-jj', bad }
+    function impDate(v) {
+      if (v === '' || v === null || v === undefined) return { v: '' };
+      const ok = (y, m, d) => {
+        const t = new Date(Date.UTC(y, m - 1, d));
+        return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d && y >= 1990 && y <= 2100
+          ? { v: y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0') } : { v: '', bad: true };
+      };
+      if (v instanceof Date) return isNaN(v) ? { v: '', bad: true } : ok(v.getUTCFullYear(), v.getUTCMonth() + 1, v.getUTCDate());
+      if (typeof v === 'number') {
+        if (v < 1 || v > 80000) return { v: '', bad: true };
+        const t = new Date(Date.UTC(1899, 11, 30) + Math.floor(v) * 864e5);
+        return ok(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate());
       }
-      const s = String(val).trim();
-      const fr = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
-      if (fr) return `${fr[3]}-${fr[2]}-${fr[1]}`;
-      if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
-      return '';
+      const s = String(v).trim(); let m;
+      if ((m = s.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})(?:[T ].*)?$/))) return ok(+m[1], +m[2], +m[3]);
+      if ((m = s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2}|\d{4})$/))) {
+        let y = +m[3]; if (m[3].length === 2) y += y < 70 ? 2000 : 1900;
+        return ok(y, +m[2], +m[1]);
+      }
+      return { v: '', bad: true };
+    }
+
+    // Correspondance entre les colonnes du fichier et les champs de l'appli (insensible à la casse, aux accents et à la ponctuation)
+    function impHeaderMap(keys) {
+      const map = {}, missing = [];
+      IMP_COLS.forEach(col => {
+        let found;
+        for (const al of col.al) { found = keys.find(k => pxNorm(k) === pxNorm(al)); if (found !== undefined) break; }
+        if (found !== undefined) map[col.f] = found; else missing.push(col.label);
+      });
+      return { map, missing };
+    }
+
+    function impRow(row, map, line, issues) {
+      const raw = f => (map[f] === undefined ? '' : row[map[f]]);
+      if (!IMP_COLS.some(c => map[c.f] !== undefined && String(raw(c.f) ?? '').trim() !== '')) return null;   // ligne vide : ignorée sans bruit
+      const warn = m => issues.push({ line, lvl: 'warn', m });
+      const str = (f, max = 500) => String(raw(f) ?? '').trim().replace(/^'(?=[=+\-@])/, '').slice(0, max);
+      const shown = v => String(v).slice(0, 30);
+      const nom = str('nom');
+      if (!nom) { issues.push({ line, lvl: 'err', m: 'nom de la carte manquant : ligne ignorée' }); return null; }
+      const num = (f, label, def) => {
+        const r = impNum(raw(f));
+        if (r.bad) { warn(label + ' illisible « ' + shown(raw(f)) + ' » : ' + (def === null ? 'laissé vide' : def + ' utilisé')); return def; }
+        if (r.n !== null && r.n < 0) { warn(label + ' négatif (' + r.n + ') : ' + (def === null ? 'laissé vide' : def + ' utilisé')); return def; }
+        return r.n === null ? def : r.n;
+      };
+      const dt = (f, label) => {
+        const r = impDate(raw(f));
+        if (r.bad) warn(label + ' illisible « ' + shown(raw(f)) + ' » : date laissée vide');
+        return r.v;
+      };
+      let statut = 'En stock'; const rawSt = str('statut');
+      if (rawSt) {
+        const f = IMP_STATUTS.find(s => pxNorm(s) === pxNorm(rawSt));
+        if (f) statut = f; else warn('statut « ' + shown(rawSt) + ' » inconnu : « En stock » utilisé');
+      }
+      let qte = 1; const q = impNum(raw('qte'));
+      if (q.bad || (q.n !== null && q.n < 1)) warn('quantité illisible « ' + shown(raw('qte')) + ' » : 1 utilisée');
+      else if (q.n !== null) { qte = Math.round(q.n); if (qte !== q.n) warn('quantité non entière (' + q.n + ') : arrondie à ' + qte); }
+      let licence = str('licence'); if (!licence) { licence = 'Autre'; warn('licence vide : « Autre » utilisée'); }
+      const c = {
+        licence, nom, set: str('set'), numero: str('numero'), rarete: str('rarete'), edition: str('edition'),
+        langue: str('langue') || 'FR', etat: str('etat') || 'Proche du neuf', qte,
+        prixEstime: num('prixEstime', 'prix estimé', 0), prixMaj: dt('prixMaj', 'date de dernière estimation'),
+        statut, plateforme: str('plateforme'), prixAffiche: num('prixAffiche', 'prix affiché', null),
+        dateMiseEnVente: dt('dateMiseEnVente', 'date de mise en vente'), dateRelance: dt('dateRelance', 'date de relance'),
+        dateVente: dt('dateVente', 'date de vente'), prixVendu: num('prixVendu', 'prix de vente', null),
+        emplacement: str('emplacement'), notes: str('notes', 2000)
+      };
+      if (statut === 'Vendu') {
+        if (c.prixVendu === null) warn('vendu sans prix de vente : non compté dans le chiffre d\'affaires');
+        if (!c.dateVente) warn('vendu sans date de vente');
+      }
+      return c;
+    }
+
+    function impAnalyzeRows(rows) {
+      const out = { kind: 'table', cards: [], issues: [], missing: [], read: rows.length, fatal: '' };
+      if (!rows.length) { out.fatal = 'Le fichier ne contient aucune ligne.'; return out; }
+      if (rows.length > 20000) { out.fatal = 'Fichier trop volumineux (plus de 20 000 lignes).'; return out; }
+      const keys = [...new Set(rows.flatMap(r => Object.keys(r)))], { map, missing } = impHeaderMap(keys);
+      if (map.nom === undefined) { out.fatal = 'Colonne « Nom de la carte » introuvable. Colonnes lues : ' + keys.slice(0, 8).join(', '); return out; }
+      out.missing = missing;
+      const seen = new Map();
+      rows.forEach((row, i) => {
+        const c = impRow(row, map, i + 2, out.issues); if (!c) return;
+        const k = c.statut === 'Vendu' ? impKeySold(c) : impKeyStrict(c);
+        if (seen.has(k)) out.issues.push({ line: i + 2, lvl: 'warn', m: 'ligne identique à la ligne ' + seen.get(k) + ' du fichier : doublon possible' }); else seen.set(k, i + 2);
+        out.cards.push(c);
+      });
+      return out;
+    }
+
+    function impParseCsv(text) {
+      text = String(text).replace(/^\uFEFF/, '');
+      const first = text.split(/\r?\n/, 1)[0] || '';
+      if (/^sep=./i.test(first)) text = text.slice(first.length).replace(/^\r?\n/, '');
+      const head = text.split(/\r?\n/, 1)[0] || '';
+      const cnt = ch => head.split(ch).length - 1;
+      const best = [';', '\t', ','].map(d => [d, cnt(d)]).sort((a, b) => b[1] - a[1])[0], d = best[1] ? best[0] : ';';
+      const rows = []; let row = [], f = '', q = false;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (q) { if (ch === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += ch; }
+        else if (ch === '"' && f === '') q = true;
+        else if (ch === d) { row.push(f); f = ''; }
+        else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(f); f = ''; rows.push(row); row = []; }
+        else f += ch;
+      }
+      if (f !== '' || row.length) { row.push(f); rows.push(row); }
+      const hdr = (rows.shift() || []).map(h => h.trim());
+      return rows.filter(r => r.some(c => c.trim() !== '')).map(r => { const o = {}; hdr.forEach((h, i) => { if (h) o[h] = r[i] === undefined ? '' : r[i]; }); return o; });
+    }
+
+    // Sauvegarde complète .json : toutes les données sont revalidées avant d'entrer dans l'inventaire
+    function impAnalyzeJson(text) {
+      const out = { kind: 'json', cards: [], issues: [], missing: [], read: 0, fatal: '', locations: [] };
+      let d; try { d = JSON.parse(text); } catch (e) { out.fatal = 'Fichier JSON illisible.'; return out; }
+      if (!d || d.format !== 'tcg-manager-backup' || !Array.isArray(d.cards)) { out.fatal = 'Ce fichier n\'est pas une sauvegarde complète de TCG Manager.'; return out; }
+      out.read = d.cards.length;
+      if (out.read > 20000) { out.fatal = 'Fichier trop volumineux (plus de 20 000 cartes).'; return out; }
+      if (Array.isArray(d.customLocations)) out.locations = d.customLocations.filter(x => typeof x === 'string' && x.trim() && x.length <= 100).slice(0, 200).map(x => x.trim());
+      const uid = SB.s ? SB.s.uid : '', seen = new Set();
+      d.cards.forEach((o, i) => {
+        const line = i + 1, err = m => out.issues.push({ line, lvl: 'err', m }), warn = m => out.issues.push({ line, lvl: 'warn', m });
+        if (!o || typeof o !== 'object' || Array.isArray(o)) { err('entrée invalide : ignorée'); return; }
+        const s = (v, max = 500) => typeof v === 'string' ? v.trim().slice(0, max) : (typeof v === 'number' ? String(v) : '');
+        const id = s(o.id, 100);
+        if (!/^[\w.\-]{1,100}$/.test(id)) { err('identifiant manquant ou invalide : ignorée'); return; }
+        if (seen.has(id)) { err('identifiant en double dans le fichier : ignorée'); return; }
+        const nom = s(o.nom); if (!nom) { err('nom de la carte manquant : ignorée'); return; }
+        seen.add(id);
+        const nz = (v, def) => (typeof v === 'number' && isFinite(v) && v >= 0 ? v : def);
+        const dt = v => impDate(typeof v === 'string' ? v : '').v;
+        let statut = o.statut; if (!IMP_STATUTS.includes(statut)) { warn('statut inconnu : « En stock » utilisé'); statut = 'En stock'; }
+        const ph = Array.isArray(o.photos) ? o.photos.filter(p => typeof p === 'string') : [];
+        const photos = ph.filter(p => uid && p.startsWith(uid + '/') && /^[\w-]+\/[\w-]+$/.test(p)).slice(0, 3);
+        if (photos.length < ph.length) warn('photos d\'un autre compte ignorées');
+        const c = {
+          id, licence: s(o.licence) || 'Autre', nom, set: s(o.set), numero: s(o.numero), rarete: s(o.rarete), edition: s(o.edition),
+          langue: s(o.langue) || 'FR', etat: s(o.etat) || 'Proche du neuf', qte: Math.max(1, Math.round(nz(o.qte, 1))),
+          prixEstime: nz(o.prixEstime, 0), prixMaj: dt(o.prixMaj), statut, plateforme: s(o.plateforme),
+          prixAffiche: nz(o.prixAffiche, null), dateMiseEnVente: dt(o.dateMiseEnVente), dateRelance: dt(o.dateRelance),
+          dateVente: dt(o.dateVente), prixVendu: nz(o.prixVendu, null), emplacement: s(o.emplacement), notes: s(o.notes, 2000), photos
+        };
+        if (/^[\w.\-]{1,100}$/.test(s(o.tcgdexId, 100))) c.tcgdexId = s(o.tcgdexId, 100);
+        if (nz(o.prixMarche, 0) > 0) { c.prixMarche = o.prixMarche; c.prixMarcheMaj = dt(o.prixMarcheMaj) || getTodayStr(); }
+        out.cards.push(c);
+      });
+      return out;
+    }
+
+    // Identité d'une carte : sans le statut ni l'emplacement, qui changent au fil du tri (réimporter un ancien fichier ne doit rien doubler)
+    const impN = v => pxNorm(String(v === null || v === undefined ? '' : v));
+    const impKeyLoose = c => [c.licence, c.nom, c.set, c.numero, c.edition, c.langue, c.etat].map(impN).join('|');
+    const impKeyStrict = c => impKeyLoose(c) + '|' + impN(c.statut) + '|' + impN(c.emplacement);
+    const impKeySold = c => [c.licence, c.nom, c.set, c.numero, c.edition, c.langue, c.etat, c.dateVente, (parseFloat(c.prixVendu) || 0).toFixed(2), parseInt(c.qte) || 1].map(impN).join('|');
+    const impKey = c => (c.statut === 'Vendu' ? 'S' + impKeySold(c) : 'L' + impKeyLoose(c));
+
+    // Calcule ce que ferait l'import, sans rien modifier
+    function impPlan(P, mode) {
+      const res = { add: [], bump: [], dup: 0, diffQty: 0, merged: 0 };
+      if (mode === 'replace') { res.add = P.cards.slice(); return res; }
+      if (P.kind === 'json') {
+        const ids = new Set(cards.map(c => c.id));
+        P.cards.forEach(n => (ids.has(n.id) ? res.dup++ : res.add.push(n)));
+        return res;
+      }
+      const pool = new Map();
+      cards.forEach(c => { const k = impKey(c); if (!pool.has(k)) pool.set(k, []); pool.get(k).push(c); });
+      const consume = n => { const q = pool.get(impKey(n)); if (!q || !q.length) return false; const ex = q.shift(); res.dup++; if (n.statut !== 'Vendu' && (parseInt(ex.qte) || 1) !== n.qte) res.diffQty++; return true; };
+      if (mode === 'new') { P.cards.forEach(n => { if (!consume(n)) res.add.push(n); }); return res; }
+      const strictEx = new Map(), bump = new Map(), fresh = new Map();
+      cards.filter(c => c.statut !== 'Vendu').forEach(c => { const k = impKeyStrict(c); if (!strictEx.has(k)) strictEx.set(k, c); });
+      P.cards.forEach(n => {
+        if (n.statut === 'Vendu') { if (!consume(n)) res.add.push(n); return; }
+        const k = impKeyStrict(n), ex = strictEx.get(k);
+        if (ex) { bump.set(ex, (bump.get(ex) || 0) + n.qte); return; }
+        const nx = fresh.get(k);
+        if (nx) { nx.qte += n.qte; res.merged++; return; }
+        const copy = { ...n }; fresh.set(k, copy); res.add.push(copy);
+      });
+      res.bump = [...bump].map(([card, qty]) => ({ card, qty }));
+      return res;
+    }
+
+    let IMP = null;
+    function impClose() { const m = $s('importModal'); if (m) m.remove(); IMP = null; }
+    function impSetMode(m) { if (IMP && !IMP.busy) { IMP.mode = m; impRender(); } }
+    function impOpen(P, fileName) {
+      IMP = { P, fileName, mode: cards.length ? 'new' : 'replace', busy: false };
+      uiModal('importModal', 'Importer un fichier', '');
+      impRender();
+    }
+    function impRender() {
+      const body = $s('importModalBody'); if (!body || !IMP) return;
+      const P = IMP.P, hasInv = cards.length > 0, close = '<button onclick="impClose()" class="tap-btn py-2.5 rounded-xl text-xs font-bold border border-slate-200 dark:border-obs-border">Annuler</button>';
+      const head = '<p class="text-sm font-semibold break-all">' + esc2(IMP.fileName) + '</p>';
+      if (P.fatal) { body.innerHTML = head + '<p class="text-sm text-rose-500">' + esc2(P.fatal) + '</p><div class="grid grid-cols-1 gap-2 pt-1">' + close.replace('Annuler', 'Fermer') + '</div>'; return; }
+      const plan = impPlan(P, IMP.mode);
+      const errs = P.issues.filter(i => i.lvl === 'err'), warns = P.issues.filter(i => i.lvl === 'warn');
+      const modes = P.kind === 'json' ? ['new', 'replace'] : ['new', 'add', 'replace'];
+      const lab = { new: 'Ajouter les nouvelles', add: 'Additionner', replace: 'Remplacer tout' };
+      const hint = {
+        new: P.kind === 'json' ? 'Ajoute les cartes absentes de ton inventaire. Celles qui existent déjà (même identifiant) ne sont pas touchées.' : 'Ignore les cartes déjà présentes : tu peux réimporter le même fichier sans rien doubler.',
+        add: 'Ajoute les quantités aux cartes identiques (même statut et même emplacement). Les ventes déjà enregistrées ne sont pas dupliquées.',
+        replace: hasInv ? 'Remplace tout ton inventaire (' + cards.length + ' lignes) par le contenu du fichier.' : 'Ton inventaire est vide : tout le fichier est importé.'
+      };
+      let h = head + '<p class="text-xs text-slate-500">' + P.read + ' ligne' + (P.read > 1 ? 's' : '') + ' lue' + (P.read > 1 ? 's' : '') + (P.sheet ? ' · feuille « ' + esc2(P.sheet) + ' »' : '') + '</p>';
+      if (hasInv) {
+        h += '<div class="grid grid-cols-' + modes.length + ' gap-2 pt-1">' + modes.map(m => '<button onclick="impSetMode(\'' + m + '\')" class="tap-btn py-2.5 rounded-xl text-xs font-bold border ' + (IMP.mode === m ? 'bg-sky-500 text-white border-sky-500' : 'border-slate-200 dark:border-obs-border') + '">' + lab[m] + '</button>').join('') + '</div>';
+      }
+      h += '<p class="text-xs text-slate-500">' + hint[IMP.mode] + '</p>';
+      const li = (cls, t) => '<p class="text-sm ' + cls + '">' + t + '</p>';
+      h += '<div class="rounded-xl bg-slate-50 dark:bg-obs-elevated px-3 py-2.5 space-y-1">';
+      h += li('font-semibold', (IMP.mode === 'replace' ? plan.add.length + ' ligne' + (plan.add.length > 1 ? 's' : '') + ' importée' + (plan.add.length > 1 ? 's' : '') : plan.add.length + ' nouvelle' + (plan.add.length > 1 ? 's' : '') + ' ligne' + (plan.add.length > 1 ? 's' : '') + ' à ajouter'));
+      if (IMP.mode === 'new' && plan.dup) h += li('text-slate-500', plan.dup + ' déjà présente' + (plan.dup > 1 ? 's' : '') + ' (ignorée' + (plan.dup > 1 ? 's' : '') + ')' + (plan.diffQty ? ' dont ' + plan.diffQty + ' avec une quantité différente (non modifiée' + (plan.diffQty > 1 ? 's' : '') + ')' : ''));
+      if (IMP.mode === 'add') {
+        if (plan.bump.length) h += li('text-slate-500', plan.bump.length + ' carte' + (plan.bump.length > 1 ? 's' : '') + ' existante' + (plan.bump.length > 1 ? 's' : '') + ' : quantité' + (plan.bump.length > 1 ? 's' : '') + ' additionnée' + (plan.bump.length > 1 ? 's' : ''));
+        if (plan.dup) h += li('text-slate-500', plan.dup + ' vente' + (plan.dup > 1 ? 's' : '') + ' déjà enregistrée' + (plan.dup > 1 ? 's' : '') + ' (ignorée' + (plan.dup > 1 ? 's' : '') + ')');
+      }
+      if (errs.length) h += li('text-rose-500', errs.length + ' ligne' + (errs.length > 1 ? 's' : '') + ' ignorée' + (errs.length > 1 ? 's' : '') + ' (erreur)');
+      if (warns.length) h += li('text-amber-500', warns.length + ' avertissement' + (warns.length > 1 ? 's' : '') + ' (valeur corrigée)');
+      h += '</div>';
+      if (P.missing && P.missing.length && P.kind === 'table') h += '<p class="text-[11px] text-slate-400">Colonnes absentes du fichier (valeurs par défaut) : ' + P.missing.map(esc2).join(', ') + '.</p>';
+      const shown = errs.concat(warns).slice(0, 20);
+      if (shown.length) {
+        h += '<div class="rounded-xl border border-slate-200 dark:border-obs-border px-3 py-2 space-y-1" style="max-height:30vh;overflow-y:auto">' +
+          shown.map(i => '<p class="text-[11px] ' + (i.lvl === 'err' ? 'text-rose-500' : 'text-amber-500') + '"><span class="font-mono">Ligne ' + i.line + '</span> · ' + esc2(i.m) + '</p>').join('') +
+          (P.issues.length > shown.length ? '<p class="text-[11px] text-slate-400">… et ' + (P.issues.length - shown.length) + ' autre' + (P.issues.length - shown.length > 1 ? 's' : '') + '</p>' : '') + '</div>';
+      }
+      if (IMP.mode === 'replace' && hasInv) h += '<p class="text-[11px] text-rose-500">Une sauvegarde en ligne de ton inventaire actuel est créée avant le remplacement.</p>';
+      const nothing = IMP.mode !== 'replace' && !plan.add.length && !plan.bump.length;
+      const n = plan.add.length + plan.bump.length;
+      h += '<div class="grid grid-cols-2 gap-2 pt-1">' + close + '<button onclick="impApply()" ' + ((nothing || (IMP.mode === 'replace' && !plan.add.length)) ? 'disabled' : '') + ' class="tap-btn py-2.5 rounded-xl text-xs font-bold bg-emerald-500 text-white ' + ((nothing || (IMP.mode === 'replace' && !plan.add.length)) ? 'opacity-40' : '') + '">' + (nothing ? 'Rien à importer' : 'Importer' + (IMP.mode === 'replace' ? ' (' + plan.add.length + ')' : ' (' + n + ')')) + '</button></div>';
+      body.innerHTML = h;
+    }
+
+    async function impApply() {
+      if (!IMP || IMP.busy) return;
+      const P = IMP.P, mode = IMP.mode, plan = impPlan(P, mode), name = IMP.fileName;
+      if (mode === 'replace' ? !plan.add.length : (!plan.add.length && !plan.bump.length)) return;
+      if (mode === 'replace' && cards.length && !confirm('Remplacer tout ton inventaire actuel (' + cards.length + ' lignes) par ' + plan.add.length + ' ligne' + (plan.add.length > 1 ? 's' : '') + ' du fichier ?\n\nUne sauvegarde en ligne est créée avant.')) return;
+      IMP.busy = true;
+      try {
+        const before = (SB.s && cards.length) ? JSON.parse(JSON.stringify(cards)) : null;
+        if (before) {
+          const okSnap = await sbSnapshot('avant import', before);
+          if (!okSnap && !confirm('⚠ La sauvegarde en ligne avant import a échoué.\n\nImporter quand même ?')) { if (IMP) IMP.busy = false; showToast('Import annulé', 'bg-amber-400'); return; }
+        }
+        const stamp = Date.now(), fresh = plan.add.map((c, i) => (P.kind === 'json' ? { ...c } : { ...c, id: 'imp_' + stamp + '_' + i }));
+        plan.bump.forEach(b => { b.card.qte = (parseInt(b.card.qte) || 1) + b.qty; });
+        if (mode === 'replace') cards = fresh; else cards.push(...fresh);
+        const locs = P.kind === 'json' ? [...(P.locations || []), ...fresh.map(c => c.emplacement)] : fresh.map(c => c.emplacement);
+        locs.forEach(l => { if (l && !prefs.customLocations.includes(l)) prefs.customLocations.push(l); });
+        prefs.sourceLabel = name + ' (' + cards.length + ' lignes)';
+        saveState(); refreshAll(); switchTab('inventory');
+        const parts = [];
+        if (fresh.length) parts.push(fresh.length + (mode === 'replace' ? ' lignes importées' : ' ajoutée' + (fresh.length > 1 ? 's' : '')));
+        if (plan.bump.length) parts.push(plan.bump.length + ' quantité' + (plan.bump.length > 1 ? 's' : '') + ' additionnée' + (plan.bump.length > 1 ? 's' : ''));
+        if (plan.dup) parts.push(plan.dup + ' déjà présente' + (plan.dup > 1 ? 's' : ''));
+        showToast('Import terminé : ' + parts.join(' · '));
+        impClose();
+      } catch (e) { if (IMP) IMP.busy = false; showToast('Import impossible : ' + e.message, 'bg-rose-500'); }
     }
 
     function parseExcelFile(file) {
-      if (!window.XLSX) {
-        showToast("Bibliothèque Excel indisponible hors-ligne", "bg-rose-500");
-        return;
-      }
-
-      const reader = new FileReader();
-      reader.onload = async function(e) {
-        try {
-          const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
-          const sheetName = wb.SheetNames.find(n => n.toLowerCase().includes('inventaire')) || wb.SheetNames[0];
-          const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { defval: '' });
-
-          const pick = (row, aliases) => {
-            const keys = Object.keys(row);
-            for (const al of aliases) {
-              const found = keys.find(k => k.trim().toLowerCase() === al.toLowerCase());
-              if (found !== undefined && row[found] !== '') return row[found];
+      const name = String(file.name || 'fichier'), ext = (name.split('.').pop() || '').toLowerCase();
+      if (file.size > 15 * 1024 * 1024) { showToast('Fichier trop volumineux (15 Mo maximum)', 'bg-rose-500'); return; }
+      if (!['xlsx', 'xlsm', 'xls', 'ods', 'csv', 'txt', 'json'].includes(ext)) { showToast('Format non pris en charge (.xlsx, .xls, .csv ou .json)', 'bg-amber-400'); return; }
+      const asText = ext === 'csv' || ext === 'json' || ext === 'txt';
+      if (!asText && !window.XLSX) { showToast('Bibliothèque Excel indisponible hors-ligne', 'bg-rose-500'); return; }
+      const read = (enc) => {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          try {
+            let P;
+            if (ext === 'json') P = impAnalyzeJson(String(e.target.result));
+            else if (asText) {
+              const txt = String(e.target.result);
+              if (!enc && txt.includes('\ufffd')) { read('windows-1252'); return; }   // CSV enregistré par Excel en ANSI
+              P = impAnalyzeRows(impParseCsv(txt));
+            } else {
+              const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+              const sheetName = wb.SheetNames.find(n => n.toLowerCase().includes('inventaire')) || wb.SheetNames[0];
+              P = impAnalyzeRows(XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { defval: '' }));
+              P.sheet = sheetName;
             }
-            return '';
-          };
-
-          const toNum = (v) => {
-            if (v === '' || v === null || v === undefined) return null;
-            const n = parseFloat(String(v).replace(',', '.').replace(/[^\d.-]/g, ''));
-            return isNaN(n) ? null : n;
-          };
-
-          const imported = [];
-          rows.forEach((row, idx) => {
-            const nom = String(pick(row, ['Nom de la carte', 'Nom', 'Carte'])).trim();
-            const licence = String(pick(row, ['Licence', 'Jeu', 'Catégorie'])).trim();
-            if (!nom && !licence) return;
-
-            const rawSt = String(pick(row, ['Statut'])).trim();
-            const statut = ['À trier', 'En stock', 'En vente', 'Vendu'].find(s => s.toLowerCase() === rawSt.toLowerCase()) || 'En stock';
-            const emp = String(pick(row, ['Emplacement'])).trim() || 'Classeur';
-            if (emp && !prefs.customLocations.includes(emp)) prefs.customLocations.push(emp);
-
-            imported.push({
-              id: 'imp_' + Date.now() + '_' + idx,
-              licence: licence || 'Autre',
-              nom: nom || 'Carte sans nom',
-              set: String(pick(row, ['Extension / Set', 'Extension', 'Set'])).trim(),
-              numero: String(pick(row, ['N° de carte', 'N°', 'Numéro'])).trim(),
-              rarete: String(pick(row, ['Rareté'])).trim(),
-              edition: String(pick(row, ['Édition', 'Edition'])).trim(),
-              langue: String(pick(row, ['Langue'])).trim() || 'FR',
-              etat: String(pick(row, ['État', 'Etat'])).trim() || 'Proche du neuf',
-              qte: parseInt(pick(row, ['Qté', 'Quantité'])) || 1,
-              prixEstime: toNum(pick(row, ['Prix unitaire estimé (€)', 'Prix estimé', 'Estimation'])) || 0,
-              prixMaj: parseDateCell(pick(row, ['Date dernière estimation', 'Date de dernière estimation'])),
-              statut: statut,
-              plateforme: String(pick(row, ['Plateforme'])).trim(),
-              prixAffiche: toNum(pick(row, ['Prix affiché (€)', 'Prix affiché'])),
-              dateMiseEnVente: parseDateCell(pick(row, ['Date de mise en vente'])),
-              dateRelance: parseDateCell(pick(row, ['Date de dernière relance'])),
-              dateVente: parseDateCell(pick(row, ['Date de vente'])),
-              prixVendu: toNum(pick(row, ['Prix de vente réel (€)', 'Prix vendu'])),
-              emplacement: emp,
-              notes: String(pick(row, ['Notes', 'Note'])).trim()
-            });
-          });
-
-          if (imported.length === 0) {
-            showToast("Aucune ligne valide détectée", "bg-amber-400");
-            return;
-          }
-
-          const beforeImport = (SB.s && cards.length) ? JSON.parse(JSON.stringify(cards)) : null;
-          if (cards.length > 0) {
-            const fusion = confirm(`Ton inventaire contient déjà ${cards.length} lignes.\n\nOK = FUSIONNER avec le fichier (les quantités identiques s'additionnent)\nAnnuler = autres options`);
-            if (fusion) {
-              const key = c => [c.licence, c.nom, c.set, c.numero, c.edition, c.langue, c.etat, c.statut, c.emplacement]
-                .map(v => String(v || '').trim().toLowerCase()).join('|');
-              imported.forEach(n => {
-                const ex = n.statut !== 'Vendu' && cards.find(c => key(c) === key(n));
-                if (ex) ex.qte = (parseInt(ex.qte) || 1) + (parseInt(n.qte) || 1);
-                else cards.push(n);
-              });
-              imported.length = 0; imported.push(...cards);
-            } else if (!confirm(`Remplacer tout l'inventaire actuel par ce fichier ?\n\nCette action est irréversible. OK = Remplacer · Annuler = ne rien importer`)) {
-              showToast("Import annulé", "bg-amber-400");
-              return;
-            }
-          }
-          if (beforeImport) {
-            const okSnap = await sbSnapshot('avant import', beforeImport);
-            if (!okSnap && !confirm("⚠ La sauvegarde en ligne avant import a échoué.\n\nImporter quand même ?")) { cards = beforeImport; showToast('Import annulé', 'bg-amber-400'); refreshAll(); return; }
-          }
-          cards = imported;
-          prefs.sourceLabel = `${file.name} (${cards.length} lignes)`;
-          saveState();
-          refreshAll();
-          switchTab('inventory');
-          showToast(`${cards.length} cartes importées depuis "${file.name}" !`);
-        } catch (err) {
-          showToast("Erreur lors de la lecture du fichier Excel", "bg-rose-500");
-        }
+            impOpen(P, name);
+          } catch (err) { showToast('Impossible de lire ce fichier : ' + (err && err.message ? err.message : 'format inconnu'), 'bg-rose-500'); }
+        };
+        reader.onerror = () => showToast('Lecture du fichier impossible', 'bg-rose-500');
+        if (asText) reader.readAsText(file, enc || 'UTF-8'); else reader.readAsArrayBuffer(file);
       };
-      reader.readAsArrayBuffer(file);
+      read();
+    }
+
+    function impDownload(fileName, mime, content) {
+      const url = URL.createObjectURL(new Blob([content], { type: mime }));
+      const a = document.createElement('a'); a.href = url; a.download = fileName; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    }
+    function impCsvText(list) {
+      const txt = v => { let s = v === null || v === undefined ? '' : String(v); if (/^[=+@\t\r]|^-(?![\d.,]*$)/.test(s)) s = "'" + s; return /[;"\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+      const nb = v => (v === null || v === undefined || v === '' ? '' : String(v).replace('.', ','));
+      const cols = [
+        ['Licence', c => txt(c.licence)], ['Nom de la carte', c => txt(c.nom)], ['Extension / Set', c => txt(c.set)], ['N° de carte', c => txt(c.numero)],
+        ['Rareté', c => txt(c.rarete)], ['Édition', c => txt(c.edition)], ['Langue', c => txt(c.langue)], ['État', c => txt(c.etat)], ['Qté', c => nb(c.qte)],
+        ['Prix unitaire estimé (€)', c => nb(c.prixEstime || 0)], ['Date dernière estimation', c => c.prixMaj || ''], ['Valeur totale (€)', c => nb(lineTotalEstime(c))],
+        ['Statut', c => txt(c.statut)], ['Plateforme', c => txt(c.plateforme)], ['Prix affiché (€)', c => nb(c.prixAffiche)], ['Date de mise en vente', c => c.dateMiseEnVente || ''],
+        ['Date de dernière relance', c => c.dateRelance || ''], ['Date de vente', c => c.dateVente || ''], ['Prix de vente réel (€)', c => nb(c.prixVendu)],
+        ['Emplacement', c => txt(c.emplacement)], ['Notes', c => txt(c.notes)]
+      ];
+      return '\uFEFF' + [cols.map(c => c[0]).join(';')].concat(list.map(c => cols.map(col => col[1](c)).join(';'))).join('\r\n') + '\r\n';
+    }
+    function impJsonText() {
+      return JSON.stringify({ format: 'tcg-manager-backup', formatVersion: 1, app: 'TCG Manager', version: APP_VERSION, exportedAt: new Date().toISOString(), count: cards.length, customLocations: prefs.customLocations || [], cards }, null, 1);
+    }
+    function exportCsv() {
+      if (!cards.length) { showToast('Aucune carte à exporter', 'bg-amber-400'); return; }
+      impDownload('tcg-manager-inventaire-' + getTodayStr() + '.csv', 'text/csv;charset=utf-8', impCsvText(cards));
+      showToast('Export CSV créé');
+    }
+    function exportJsonBackup() {
+      if (!cards.length) { showToast('Aucune carte à exporter', 'bg-amber-400'); return; }
+      impDownload('tcg-manager-sauvegarde-' + getTodayStr() + '.json', 'application/json', impJsonText());
+      showToast('Sauvegarde complète créée');
     }
 
     function exportWorkbookXlsx(asTemplate = false) {

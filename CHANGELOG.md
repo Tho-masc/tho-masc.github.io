@@ -2,6 +2,33 @@
 
 Chaque version est listée avec ce qui a été ajouté, corrigé ou modifié. Le design n'est jamais modifié sans validation.
 
+## 0.5.0 — 14/12/2026 · Lot 3 : import et export
+
+**Ajouté**
+- Fenêtre de prévisualisation avant tout import (Excel, CSV ou sauvegarde .json) : lignes lues, nouvelles cartes, cartes déjà présentes, lignes ignorées, avertissements détaillés ligne par ligne (20 premiers), colonnes absentes du fichier. Elle remplace les deux confirmations successives.
+- Trois modes d'import :
+  - **Ajouter les nouvelles** (par défaut) : une carte est « déjà présente » si licence, nom, extension, n°, édition, langue et état sont identiques. Le statut et l'emplacement, qui changent au fil du tri, ne comptent pas. Les ventes sont reconnues par carte, date de vente, prix et quantité. Réimporter un fichier ne double plus rien.
+  - **Additionner** : ajoute les quantités aux lignes identiques (même statut et même emplacement), comme l'ancienne fusion. Les ventes déjà enregistrées sont ignorées.
+  - **Remplacer tout** : comme avant, avec confirmation et sauvegarde en ligne vérifiée.
+- Export CSV (séparateur « ; », UTF-8 avec BOM, décimales à virgule, protection contre les formules Excel) et sauvegarde complète .json (tous les champs, emplacements personnalisés), réimportable.
+- Import .csv sans dépendre de SheetJS : détection du séparateur (; , tabulation), guillemets et retours à la ligne, reprise automatique en Windows-1252 pour les CSV enregistrés par Excel.
+- Détection des doublons à l'intérieur d'un même fichier (avertissement).
+
+**Corrigé**
+- Nombres `1.234,56`, `1 234,56 €`, `1,234.56` lus correctement (avant : `1.234,56` donnait 1,234).
+- Dates `jj/mm/aa`, `jj/mm/aaaa`, `jj-mm-aaaa`, `jj.mm.aaaa`, ISO et numéros de série Excel ; une date impossible (31/02) est signalée au lieu d'être vidée sans prévenir.
+- Statut inconnu, quantité illisible ou négative, prix illisible, licence vide : valeur de repli **signalée** dans la prévisualisation.
+- Une ligne sans nom de carte est ignorée et listée (avant : « Carte sans nom »).
+- Emplacement vide à l'import : reste vide (« Non rangé ») au lieu de « Classeur » imposé. Le formulaire d'une carte garde son comportement actuel.
+- Les emplacements personnalisés ne sont plus créés par une analyse annulée.
+- Colonnes reconnues sans tenir compte de la casse, des accents ni de la ponctuation (`Qte`, `Etat`, `N°`).
+
+**Sécurité**
+- Valeurs du fichier et nom du fichier échappés dans la prévisualisation. Fichiers limités à 15 Mo et 20 000 lignes, extensions contrôlées.
+- Sauvegarde .json revalidée champ par champ : types, identifiants, dates, valeurs négatives, photos limitées à celles du compte connecté, aucun champ inconnu conservé.
+
+**Inchangé** : export .xlsx (mêmes colonnes), design, connexion Supabase, synchronisation, service worker.
+
 ## 0.4.5 — 14/12/2026 · Remplissage automatique des cartes Pokémon
 
 **Ajouté**
