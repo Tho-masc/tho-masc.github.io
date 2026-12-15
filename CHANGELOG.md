@@ -2,6 +2,59 @@
 
 Chaque version est listée avec ce qui a été ajouté, corrigé ou modifié. Le design n'est jamais modifié sans validation.
 
+## 0.5.2 — 15/12/2026 · Lot 5 : ventes de plusieurs cartes
+
+**Ajouté**
+- Transactions : les lignes vendues ensemble partagent un numéro de vente (`venteId`, dans les données de la carte, aucune nouvelle table ni migration SQL). Les anciennes ventes restent valides : chacune apparaît comme une transaction d'une ligne.
+- « Vendre la sélection » (barre de sélection multiple) : une fenêtre avec, pour chaque ligne, la quantité vendue (jusqu'au stock) et son prix de vente total ; pour toute la vente, la plateforme, la date, les frais de plateforme et de port. Résumé en direct (nombre de cartes, total, frais, recettes nettes, bénéfice si les coûts sont connus, cartes sans prix d'achat). Le prix de chaque ligne suit sa quantité tant qu'il n'a pas été saisi.
+- Prix global du lot : montant réparti entre les lignes au prorata de la cote (parts égales si aucune cote), au centime près.
+- Frais répartis entre les lignes au prorata du prix de vente (méthode du plus grand reste : la somme est toujours exacte). Le calcul du bénéfice par ligne reste celui du lot 4.
+- Mise à jour de l'inventaire identique à la vente rapide : ligne entière vendue, ou découpe avec le reste conservant son statut.
+- « Historique des ventes » dans Mes données : transactions (plus récentes d'abord, 30 par page), détail des lignes avec frais et bénéfice, bouton « Annuler la vente ».
+- Annulation d'une vente : retour « En stock » (ou « En vente » si un prix affiché existe), prix de vente, date, frais et numéro effacés, puis recollage avec une ligne identique (même carte, statut, emplacement et coût d'achat, sans perdre de photo ni de note). Un coût d'achat différent ou une photo propre à la ligne empêchent le recollage.
+- Colonne « N° de vente » ajoutée en fin de fichier (xlsx, csv, json). À l'import, les lignes de même numéro forment une vente. Les numéros d'un fichier externe (1, 2, 3…) sont préfixés pour ne jamais se mélanger aux ventes existantes ; ceux de l'appli (`vte_…`) sont conservés. Un numéro invalide est ignoré et signalé.
+
+**Corrigé**
+- Repasser à la main une ligne vendue à un autre statut (menu de statut, bouton mobile, sélection multiple, formulaire) demande maintenant de confirmer l'annulation de la vente : prix, date, frais et numéro sont effacés, au lieu de rester orphelins dans les données et les exports.
+
+**Modifié**
+- La vente rapide utilise le même moteur que la vente multi-cartes (numéro de vente créé, frais répartis). Comportement visible inchangé.
+
+**Sécurité**
+- Nouvelles actions d'écriture (`selSellMulti`, `msApply`, `salesCancel`) bloquées en mode démonstration. Noms, extensions et plateformes échappés dans l'historique. Quantités, prix, frais et date contrôlés avant toute vente.
+
+**Inchangé** : design, connexion Supabase, synchronisation, service worker, calculs financiers du lot 4.
+
+## 0.5.1 — 14/12/2026 · Lot 4 : finances
+
+**Ajouté**
+- Quatre champs optionnels par carte, stockés dans les données de la carte (aucune migration SQL, les cartes existantes ne changent pas) :
+  - prix d'achat et frais d'achat, **par carte** (comme la cote et le prix affiché), donc le coût d'une ligne reste juste après une vente partielle ;
+  - frais de plateforme et frais de port, saisis à la vente (**total** de la ligne vendue).
+- Module de calcul unique (`finLine`, `finTotals`), en centimes, utilisé par le tableau de bord, le récap PDF et l'export :
+  - total des achats = Σ prix d'achat × quantité (hors frais) ;
+  - dépenses annexes = frais d'achat + frais de plateforme et de port ;
+  - valeur estimée du stock (inchangée) ;
+  - chiffre d'affaires = Σ prix vendu (inchangé) ;
+  - recettes nettes = chiffre d'affaires − frais de vente ;
+  - **bénéfice réalisé** = recettes nettes − coût d'achat (prix + frais d'achat) des cartes vendues, uniquement pour les ventes dont le coût est renseigné ;
+  - plus-value potentielle = (prix affiché, sinon cote) × quantité − coût d'achat, sur le stock avec coût renseigné.
+- Les cartes vendues ou en stock **sans prix d'achat** ne sont pas comptées dans le bénéfice ni la plus-value ; leur nombre est indiqué dans une note.
+- Tableau de bord : carte « Bénéfice réalisé » (grille à 5 colonnes quand elle est visible) et section « Rentabilité » détaillant les 7 indicateurs. Les deux restent masquées tant qu'aucun prix d'achat ni frais n'est saisi.
+- Sélection multiple : bouton « Coût du lot » qui répartit le prix d'un lot (et ses frais) sur les cartes choisies, à parts égales par carte ou au prorata de la cote. Aperçu avec avertissement si un prix d'achat existe déjà.
+- Vente rapide : champs frais de plateforme et frais de port, ligne « Bénéfice de cette vente » en direct quand le coût est connu.
+- Récap PDF : recettes nettes et bénéfice quand des frais ou des coûts existent.
+- Import (xlsx, csv, json) et exports : quatre colonnes ajoutées **à la fin** (« Frais de plateforme (€) », « Frais de port (€) », « Prix d'achat (€ / carte) », « Frais d'achat (€ / carte) »). Les anciens fichiers s'importent comme avant, sans avertissement de colonnes absentes. Feuilles « Tableau de bord » et « Récap mensuel » de l'export xlsx complétées quand des coûts existent.
+
+**Corrigé**
+- Le prix de la vente rapide suit désormais la quantité (avant : prix par carte, à corriger à la main si on vendait plusieurs cartes, ce qui sous-estimait le chiffre d'affaires).
+- Libellé du formulaire : « Prix vendu (€, total) ».
+
+**Sécurité**
+- Les nouvelles actions d'écriture (`selSplitCost`, `splitApply`) sont bloquées en mode démonstration comme les autres. Montants négatifs refusés à la saisie, à l'import et à la restauration d'une sauvegarde .json.
+
+**Inchangé** : design, connexion Supabase, synchronisation, service worker, export .xlsx existant (colonnes d'origine).
+
 ## 0.5.0 — 14/12/2026 · Lot 3 : import et export
 
 **Ajouté**

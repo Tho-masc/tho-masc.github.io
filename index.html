@@ -450,6 +450,18 @@
             <p id="kpiSoldVal" class="text-2xl sm:text-3xl font-extrabold font-mono text-emerald-500 mt-2">0,00 €</p>
             <p id="kpiSoldDelta" class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Écart cote : +0,00 €</p>
           </div>
+
+          <!-- KPI 5 : Bénéfice réalisé (visible seulement si des prix d'achat ou des frais sont saisis) -->
+          <div id="kpiProfitCard" class="hidden col-span-2 lg:col-span-1 lg:grid-cols-5 rounded-2xl bg-white dark:bg-obs-card border border-slate-200/80 dark:border-obs-border p-4 sm:p-5 shadow-sm flex flex-col justify-between">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Bénéfice réalisé</span>
+              <span class="w-8 h-8 rounded-xl bg-sky-500/15 text-sky-500 flex items-center justify-center">
+                <svg class="w-4 h-4"><use href="#ic-euro"/></svg>
+              </span>
+            </div>
+            <p id="kpiProfitVal" class="text-2xl sm:text-3xl font-extrabold font-mono mt-2">0,00 €</p>
+            <p id="kpiProfitSub" class="text-[11px] text-slate-500 dark:text-slate-400 mt-1"></p>
+          </div>
         </div>
 
         <!-- STATUS PROGRESS BAR & BREAKDOWN -->
@@ -519,6 +531,14 @@
             <p class="text-xs text-slate-500 dark:text-slate-400 mb-3">Vinted, Cardmarket, eBay, Leboncoin, Main propre</p>
             <div id="dashPlatformsList" class="space-y-2.5"></div>
           </div>
+        </div>
+
+        <!-- RENTABILITÉ (visible seulement si des prix d'achat ou des frais sont saisis) -->
+        <div id="dashProfitSection" class="hidden rounded-2xl bg-white dark:bg-obs-card border border-slate-200/80 dark:border-obs-border p-4 sm:p-5 shadow-sm">
+          <h3 class="text-sm sm:text-base font-bold mb-1">Rentabilité</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mb-3">Achats, frais, recettes et bénéfice</p>
+          <div id="dashProfitRows" class="divide-y divide-slate-100 dark:divide-obs-border"></div>
+          <p id="dashProfitNote" class="text-[11px] text-slate-400 mt-3"></p>
         </div>
       </section>
 
@@ -768,6 +788,12 @@
             <div class="flex items-center gap-3 min-w-0">
               <svg class="w-4 h-4 shrink-0 text-sky-500"><use href="#ic-download"/></svg>
               <div class="min-w-0"><p class="text-sm font-semibold">Sauvegarde complète (.json)</p><p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Toutes les données, pour restaurer fidèlement (hors photos)</p></div>
+            </div><svg class="w-4 h-4 text-slate-400 shrink-0"><use href="#ic-chevron-right"/></svg>
+          </button>
+          <button onclick="salesOpen()" class="tap-btn w-full px-5 py-4 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-obs-elevated/50">
+            <div class="flex items-center gap-3 min-w-0">
+              <svg class="w-4 h-4 shrink-0 text-emerald-500"><use href="#ic-euro"/></svg>
+              <div class="min-w-0"><p class="text-sm font-semibold">Historique des ventes</p><p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Transactions, détail et annulation</p></div>
             </div><svg class="w-4 h-4 text-slate-400 shrink-0"><use href="#ic-chevron-right"/></svg>
           </button>
           <button onclick="exportWorkbookXlsx(true)" class="tap-btn w-full px-5 py-4 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-obs-elevated/50">
@@ -1042,12 +1068,28 @@
               <input type="date" id="f_dateMiseEnVente" class="w-full px-3 py-2.5 rounded-xl font-mono bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-500 mb-1">Prix vendu (€)</label>
+              <label class="block text-xs font-medium text-slate-500 mb-1">Prix vendu (€, total)</label>
               <input type="number" step="0.01" inputmode="decimal" id="f_prixVendu" placeholder="0.00" class="w-full px-3.5 py-2.5 rounded-xl font-mono bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border" />
             </div>
             <div>
               <label class="block text-xs font-medium text-slate-500 mb-1">Date de vente</label>
               <input type="date" id="f_dateVente" class="w-full px-3 py-2.5 rounded-xl font-mono bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-500 mb-1">Frais de plateforme (€)</label>
+              <input type="number" step="any" min="0" inputmode="decimal" id="f_fraisPlateforme" placeholder="0.00" class="w-full px-3.5 py-2.5 rounded-xl font-mono bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-500 mb-1">Frais de port (€)</label>
+              <input type="number" step="any" min="0" inputmode="decimal" id="f_fraisPort" placeholder="0.00" class="w-full px-3.5 py-2.5 rounded-xl font-mono bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-500 mb-1">Prix d'achat (€ / carte)</label>
+              <input type="number" step="any" min="0" inputmode="decimal" id="f_prixAchat" placeholder="0.00" class="w-full px-3.5 py-2.5 rounded-xl font-mono bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-500 mb-1">Frais d'achat (€ / carte)</label>
+              <input type="number" step="any" min="0" inputmode="decimal" id="f_fraisAchat" placeholder="0.00" class="w-full px-3.5 py-2.5 rounded-xl font-mono bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border" />
             </div>
             <div>
               <label class="block text-xs font-medium text-slate-500 mb-1">Notes</label>
@@ -1099,11 +1141,11 @@
       <div class="grid grid-cols-2 gap-3">
         <div id="qsQtyWrap" class="col-span-2">
           <label class="block text-xs font-medium text-slate-500 mb-1">Quantité vendue <span id="qsQtyMax" class="font-mono"></span></label>
-          <input type="number" min="1" step="1" inputmode="numeric" id="qsQty" value="1" class="w-full px-3.5 py-2.5 rounded-xl font-mono font-bold bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border" />
+          <input type="number" min="1" step="1" inputmode="numeric" id="qsQty" value="1" oninput="qsQtyChanged()" class="w-full px-3.5 py-2.5 rounded-xl font-mono font-bold bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border" />
         </div>
         <div>
           <label class="block text-xs font-medium text-slate-500 mb-1">Prix vendu (€, total)</label>
-          <input type="number" step="0.01" inputmode="decimal" id="qsPrice" class="w-full px-3.5 py-2.5 rounded-xl font-mono font-bold bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border" />
+          <input type="number" step="0.01" inputmode="decimal" id="qsPrice" oninput="qsPriceTyped()" class="w-full px-3.5 py-2.5 rounded-xl font-mono font-bold bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border" />
         </div>
         <div>
           <label class="block text-xs font-medium text-slate-500 mb-1">Plateforme</label>
@@ -1119,6 +1161,15 @@
           <label class="block text-xs font-medium text-slate-500 mb-1">Date de vente</label>
           <input type="date" id="qsDate" class="w-full px-3.5 py-2.5 rounded-xl font-mono bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border" />
         </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-500 mb-1">Frais de plateforme (€)</label>
+          <input type="number" step="any" min="0" inputmode="decimal" id="qsFraisPlat" oninput="qsRecalc()" placeholder="0.00" class="w-full px-3.5 py-2.5 rounded-xl font-mono bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-500 mb-1">Frais de port (€)</label>
+          <input type="number" step="any" min="0" inputmode="decimal" id="qsFraisPort" oninput="qsRecalc()" placeholder="0.00" class="w-full px-3.5 py-2.5 rounded-xl font-mono bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border" />
+        </div>
+        <p id="qsProfit" class="col-span-2 text-xs font-semibold hidden"></p>
       </div>
 
       <button onclick="confirmQuickSell()" class="tap-btn w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm shadow-lg shadow-emerald-600/25">
@@ -1380,6 +1431,313 @@
       return (parseInt(c.qte) || 1) * (parseFloat(c.prixEstime) || 0);
     }
 
+    // ===== Finances : une seule règle de calcul pour tout le site (en centimes, pour éviter les écarts d'arrondi) =====
+    const finC = v => { const n = parseFloat(v); return isFinite(n) ? Math.round(n * 100) : 0; };
+    const finHas = v => v !== null && v !== undefined && v !== '' && isFinite(parseFloat(v));
+    function finLine(c) {
+      const q = parseInt(c.qte) || 1, sold = c.statut === 'Vendu';
+      const achat = Math.round((parseFloat(c.prixAchat) || 0) * q * 100), fraisA = Math.round((parseFloat(c.fraisAchat) || 0) * q * 100);
+      const unit = parseFloat(c.prixAffiche) || parseFloat(c.prixEstime) || 0;
+      return {
+        q, sold, achat, fraisA, cost: achat + fraisA, hasCost: finHas(c.prixAchat) || finHas(c.fraisAchat),
+        rev: sold ? finC(c.prixVendu) : 0, fraisV: sold ? finC(c.fraisPlateforme) + finC(c.fraisPort) : 0,
+        potential: sold ? 0 : Math.round(unit * q * 100)
+      };
+    }
+    function finTotals(list) {
+      const t = { achats: 0, fraisAchat: 0, fraisVente: 0, annexes: 0, stock: 0, ca: 0, net: 0, benefice: 0, plusValue: 0,
+        ventesAvecCout: 0, ventesSansCout: 0, stockAvecCout: 0, stockSansCout: 0, coutStock: 0, coutVendu: 0, hasData: false };
+      list.forEach(c => {
+        const l = finLine(c);
+        t.achats += l.achat; t.fraisAchat += l.fraisA;
+        if (l.hasCost || l.fraisV > 0) t.hasData = true;
+        if (l.sold) {
+          t.ca += l.rev; t.fraisVente += l.fraisV;
+          if (l.hasCost) { t.benefice += l.rev - l.fraisV - l.cost; t.ventesAvecCout += l.q; t.coutVendu += l.cost; } else t.ventesSansCout += l.q;
+        } else {
+          t.stock += Math.round(lineTotalEstime(c) * 100);
+          if (l.hasCost) { t.plusValue += l.potential - l.cost; t.stockAvecCout += l.q; t.coutStock += l.cost; } else t.stockSansCout += l.q;
+        }
+      });
+      t.annexes = t.fraisAchat + t.fraisVente; t.net = t.ca - t.fraisVente;
+      return t;
+    }
+    // Répartition du coût d'un lot sur des lignes : parts égales par carte, ou au prorata de la cote. Renvoie le coût par carte (4 décimales).
+    function finSplit(lines, total, mode) {
+      const w = lines.map(c => (parseInt(c.qte) || 1) * (mode === 'prorata' ? (parseFloat(c.prixEstime) || 0) : 1));
+      let sum = w.reduce((a, b) => a + b, 0), ww = w;
+      if (!(sum > 0)) { ww = lines.map(c => parseInt(c.qte) || 1); sum = ww.reduce((a, b) => a + b, 0); }
+      return lines.map((c, i) => Math.round((total * ww[i] / sum) / (parseInt(c.qte) || 1) * 10000) / 10000);
+    }
+    function renderFinance() {
+      const T = finTotals(cards), E = n => formatEuro(n / 100), S = n => (n >= 0 ? '+' : '') + E(n), show = T.hasData;
+      const card = $s('kpiProfitCard'), grid = $s('kpiGrid'), sec = $s('dashProfitSection');
+      if (card) card.classList.toggle('hidden', !show);
+      if (grid) { grid.classList.toggle('lg:grid-cols-5', show); grid.classList.toggle('lg:grid-cols-4', !show); }
+      if (sec) sec.classList.toggle('hidden', !show);
+      if (!show) return;
+      const v = $s('kpiProfitVal');
+      if (v) { v.textContent = S(T.benefice); v.className = 'text-2xl sm:text-3xl font-extrabold font-mono mt-2 ' + (T.benefice >= 0 ? 'text-emerald-500' : 'text-rose-500'); }
+      const sub = $s('kpiProfitSub');
+      if (sub) sub.textContent = T.ventesAvecCout + ' carte' + (T.ventesAvecCout > 1 ? 's' : '') + ' vendue' + (T.ventesAvecCout > 1 ? 's' : '') + ' avec prix d\'achat';
+      const row = (label, val, hint, cls) => '<div class="flex items-center justify-between gap-3 py-2"><div class="min-w-0"><p class="text-xs font-semibold">' + label + '</p>' + (hint ? '<p class="text-[11px] text-slate-400">' + hint + '</p>' : '') + '</div><span class="font-mono font-bold text-sm shrink-0 ' + (cls || '') + '">' + val + '</span></div>';
+      const rows = $s('dashProfitRows');
+      if (rows) rows.innerHTML =
+        row('Total des achats', E(T.achats), 'prix d\'achat × quantité, hors frais') +
+        row('Dépenses annexes', E(T.annexes), 'frais d\'achat ' + E(T.fraisAchat) + ' · frais de vente ' + E(T.fraisVente)) +
+        row('Valeur estimée du stock', E(T.stock), 'cartes non vendues, à la cote') +
+        row('Chiffre d\'affaires', E(T.ca), 'somme des prix vendus') +
+        row('Recettes nettes', E(T.net), 'chiffre d\'affaires − frais de vente') +
+        row('Bénéfice réalisé', S(T.benefice), 'recettes nettes − coût d\'achat des cartes vendues', T.benefice >= 0 ? 'text-emerald-500' : 'text-rose-500') +
+        row('Plus-value potentielle', S(T.plusValue), 'prix affiché (sinon cote) − coût d\'achat, sur le stock', T.plusValue >= 0 ? 'text-emerald-500' : 'text-rose-500');
+      const note = $s('dashProfitNote'), n1 = T.ventesSansCout, n2 = T.stockSansCout;
+      if (note) note.textContent = (n1 ? n1 + ' carte' + (n1 > 1 ? 's' : '') + ' vendue' + (n1 > 1 ? 's' : '') + ' sans prix d\'achat ne ' + (n1 > 1 ? 'sont' : 'est') + ' pas comptée' + (n1 > 1 ? 's' : '') + ' dans le bénéfice. ' : '') + (n2 ? n2 + ' carte' + (n2 > 1 ? 's' : '') + ' en stock sans prix d\'achat ne ' + (n2 > 1 ? 'sont' : 'est') + ' pas comptée' + (n2 > 1 ? 's' : '') + ' dans la plus-value.' : '');
+    }
+
+
+    // ===== Ventes : transactions (un numéro de vente partagé par les lignes vendues ensemble) =====
+    const saleNewId = () => 'vte_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const saleFmtDate = d => (d ? String(d).split('-').reverse().join('/') : '—');
+    // Répartit un montant (en centimes) selon des poids, méthode du plus grand reste : la somme est toujours exacte
+    function saleAllocate(totalC, weights) {
+      const n = weights.length; if (!n) return [];
+      let w = weights.map(x => (isFinite(x) && x > 0 ? x : 0)), s = w.reduce((a, b) => a + b, 0);
+      if (!(s > 0)) { w = weights.map(() => 1); s = n; }
+      const raw = w.map(x => totalC * x / s), base = raw.map(Math.floor);
+      let left = totalC - base.reduce((a, b) => a + b, 0);
+      raw.map((r, i) => [r - base[i], i]).sort((a, b) => (b[0] - a[0]) || (a[1] - b[1])).forEach(([, i]) => { if (left > 0) { base[i]++; left--; } });
+      return base;
+    }
+    // items : [{ c: carte, qty, price (€, total de la ligne) }] ; shared : { plateforme, date, fraisPlat, fraisPort } (€, pour toute la vente)
+    function saleApply(items, shared) {
+      const venteId = saleNewId(), stamp = Date.now(), w = items.map(it => finC(it.price));
+      const tp = finC(shared.fraisPlat), to = finC(shared.fraisPort), fp = saleAllocate(tp, w), fo = saleAllocate(to, w), lines = [];
+      items.forEach((it, i) => {
+        const c = it.c, stock = parseInt(c.qte) || 1, qty = Math.min(stock, Math.max(1, parseInt(it.qty) || 1));
+        let sold = c;
+        if (qty < stock) { sold = { ...c, id: 'v_' + stamp + '_' + i, qte: qty }; c.qte = stock - qty; cards.push(sold); }   // vente partielle : le reste garde son statut
+        sold.statut = 'Vendu'; sold.prixVendu = Math.max(0, parseFloat(it.price) || 0); sold.plateforme = shared.plateforme;
+        sold.dateVente = shared.date || getTodayStr(); sold.venteId = venteId;
+        sold.fraisPlateforme = tp > 0 ? fp[i] / 100 : null; sold.fraisPort = to > 0 ? fo[i] / 100 : null;
+        lines.push(sold);
+      });
+      return { venteId, lines };
+    }
+    function saleGroups() {
+      const map = new Map();
+      cards.filter(c => c.statut === 'Vendu').forEach(c => { const k = c.venteId || ('l:' + c.id); if (!map.has(k)) map.set(k, { key: k, lines: [] }); map.get(k).lines.push(c); });
+      return [...map.values()].map(g => {
+        const T = finTotals(g.lines), dates = g.lines.map(c => c.dateVente || '').sort();
+        return { key: g.key, lines: g.lines, date: dates[dates.length - 1] || '', platform: g.lines[0].plateforme || '', count: g.lines.reduce((s, c) => s + (parseInt(c.qte) || 1), 0),
+          ca: T.ca, fees: T.fraisVente, net: T.net, benefice: T.benefice, withCost: T.ventesAvecCout, withoutCost: T.ventesSansCout };
+      }).sort((a, b) => b.date.localeCompare(a.date) || b.key.localeCompare(a.key));
+    }
+    function saleClearData(c) { c.prixVendu = null; c.dateVente = ''; c.fraisPlateforme = null; c.fraisPort = null; delete c.venteId; }
+    const saleSameNum = (a, b) => (finHas(a) ? parseFloat(a) : null) === (finHas(b) ? parseFloat(b) : null);
+    // Recolle une ligne remise en stock à une ligne identique (même carte, statut, emplacement, coût), sans perdre de photo ni de note
+    function saleMergeInto(c) {
+      const t = cards.find(o => o !== c && o.statut === c.statut && impKeyStrict(o) === impKeyStrict(c) && saleSameNum(o.prixAchat, c.prixAchat) && saleSameNum(o.fraisAchat, c.fraisAchat) &&
+        (c.photos || []).every(p => (o.photos || []).includes(p)) && (!c.notes || c.notes === o.notes));
+      if (!t) return false;
+      t.qte = (parseInt(t.qte) || 1) + (parseInt(c.qte) || 1); cards.splice(cards.indexOf(c), 1); return true;
+    }
+    // Annule la vente de ces lignes : retour en stock (ou en vente si un prix affiché existe), données de vente effacées
+    function saleCancelLines(lines, toStatut, merge) {
+      let merged = 0;
+      lines.forEach(c => {
+        saleClearData(c);
+        c.statut = toStatut || (parseFloat(c.prixAffiche) > 0 ? 'En vente' : 'En stock');
+        if (c.statut === 'En vente' && !c.dateMiseEnVente) c.dateMiseEnVente = getTodayStr();
+      });
+      if (merge) lines.forEach(c => { if (saleMergeInto(c)) merged++; });
+      return merged;
+    }
+    function saleAskCancel(lines, newSt) {
+      const n = lines.length;
+      return confirm((n > 1 ? n + ' lignes sont vendues.' : 'Cette ligne est vendue.') + '\n\nPasser en « ' + newSt + ' » annule ' + (n > 1 ? 'leurs ventes' : 'sa vente') + ' : prix de vente, date et frais sont effacés, et ' + (n > 1 ? 'les lignes sont recollées' : 'la ligne est recollée') + ' au stock identique si possible.\n\nContinuer ?');
+    }
+
+    // Vendre la sélection : une transaction, des prix par ligne, des frais pour toute la vente
+    const MS = { lines: [], touched: [] };
+    function selSellMulti() {
+      if (!INV.sel.size) { showToast('Sélectionne au moins une carte', 'bg-amber-400'); return; }
+      const all = cards.filter(c => INV.sel.has(c.id)), lines = all.filter(c => c.statut !== 'Vendu');
+      if (!lines.length) { showToast('Les cartes sélectionnées sont déjà vendues', 'bg-amber-400'); return; }
+      MS.lines = lines; MS.touched = lines.map(() => false);
+      uiModal('msModal', 'Vendre la sélection', '');
+      const inp = 'w-full px-2 py-2 rounded-lg font-mono text-xs bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border';
+      const inp2 = 'w-full px-3.5 py-2.5 rounded-xl font-mono bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border';
+      const lab = 'block text-xs font-medium text-slate-500 mb-1';
+      const rows = lines.map((c, i) => {
+        const stock = parseInt(c.qte) || 1, unit = parseFloat(c.prixAffiche) || parseFloat(c.prixEstime) || 0;
+        return '<div style="display:grid;grid-template-columns:1fr 4rem 5.5rem;gap:.5rem;align-items:center"><div class="min-w-0"><p class="text-xs font-semibold truncate">' + esc2(c.nom) + '</p><p class="text-[11px] text-slate-400 truncate">' + esc2([c.set, c.numero].filter(Boolean).join(' · ')) + ' · en stock : ' + stock + '</p></div>' +
+          '<input type="number" id="ms_q_' + i + '" min="1" max="' + stock + '" step="1" value="' + stock + '" oninput="msQtyChanged(' + i + ')" class="' + inp + '" />' +
+          '<input type="number" id="ms_p_' + i + '" min="0" step="any" inputmode="decimal" value="' + (unit ? Math.round(unit * stock * 100) / 100 : '') + '" oninput="msPriceTyped(' + i + ')" placeholder="0.00" class="' + inp + '" /></div>';
+      }).join('');
+      $s('msModalBody').innerHTML =
+        '<p class="text-xs text-slate-500">Une seule vente pour toutes ces cartes. Pour chaque ligne : quantité vendue et prix de vente <b>total</b>.</p>' +
+        '<div style="display:grid;grid-template-columns:1fr 4rem 5.5rem;gap:.5rem" class="text-[11px] font-bold uppercase tracking-wider text-slate-400"><span>Carte</span><span>Qté</span><span>Prix (€)</span></div>' +
+        '<div class="space-y-2" style="max-height:32vh;overflow-y:auto">' + rows + '</div>' +
+        (all.length > lines.length ? '<p class="text-[11px] text-amber-500">' + (all.length - lines.length) + ' carte' + (all.length - lines.length > 1 ? 's' : '') + ' déjà vendue' + (all.length - lines.length > 1 ? 's' : '') + ' ignorée' + (all.length - lines.length > 1 ? 's' : '') + '.</p>' : '') +
+        '<div class="grid grid-cols-2 gap-2"><div><label class="' + lab + '">Prix global du lot (€)</label><input type="number" id="ms_global" min="0" step="any" inputmode="decimal" placeholder="Facultatif" class="' + inp2 + '" /></div>' +
+        '<div class="flex items-end"><button onclick="msSpreadGlobal()" class="tap-btn w-full py-2.5 rounded-xl text-xs font-bold border border-slate-200 dark:border-obs-border">Répartir au prorata de la cote</button></div></div>' +
+        '<div class="grid grid-cols-2 gap-2"><div><label class="' + lab + '">Plateforme</label><select id="ms_plat" class="' + inp2 + '">' + ($s('qsPlatform') ? $s('qsPlatform').innerHTML : '') + '</select></div>' +
+        '<div><label class="' + lab + '">Date de vente</label><input type="date" id="ms_date" value="' + getTodayStr() + '" class="' + inp2 + '" /></div>' +
+        '<div><label class="' + lab + '">Frais de plateforme (€)</label><input type="number" id="ms_fp" min="0" step="any" inputmode="decimal" oninput="msRecalc()" placeholder="0.00" class="' + inp2 + '" /></div>' +
+        '<div><label class="' + lab + '">Frais de port (€)</label><input type="number" id="ms_fo" min="0" step="any" inputmode="decimal" oninput="msRecalc()" placeholder="0.00" class="' + inp2 + '" /></div></div>' +
+        '<div id="msSummary" class="rounded-xl bg-slate-50 dark:bg-obs-elevated px-3 py-2.5 text-xs space-y-1"></div>' +
+        '<div class="grid grid-cols-2 gap-2 pt-1"><button onclick="$s(\'msModal\').remove()" class="tap-btn py-2.5 rounded-xl text-xs font-bold border border-slate-200 dark:border-obs-border">Annuler</button><button id="msApplyBtn" onclick="msApply()" class="tap-btn py-2.5 rounded-xl text-xs font-bold bg-emerald-500 text-white">Valider la vente</button></div>';
+      const pl = $s('ms_plat'); if (pl) pl.value = 'Vinted';
+      msRecalc();
+    }
+    function msQtyChanged(i) {
+      if (!MS.touched[i]) {
+        const c = MS.lines[i], q = Math.max(1, parseInt($s('ms_q_' + i).value) || 1), unit = parseFloat(c.prixAffiche) || parseFloat(c.prixEstime) || 0;
+        $s('ms_p_' + i).value = unit ? Math.round(unit * q * 100) / 100 : '';
+      }
+      msRecalc();
+    }
+    function msPriceTyped(i) { MS.touched[i] = true; msRecalc(); }
+    function msSpreadGlobal() {
+      const total = parseFloat($s('ms_global').value);
+      if (!isFinite(total) || total < 0) { showToast('Saisis le prix global du lot', 'bg-amber-400'); return; }
+      const w = MS.lines.map((c, i) => (parseFloat(c.prixEstime) || 0) * Math.max(1, parseInt($s('ms_q_' + i).value) || 1));
+      const fb = MS.lines.map((c, i) => Math.max(1, parseInt($s('ms_q_' + i).value) || 1));
+      const sh = saleAllocate(finC(total), w.some(x => x > 0) ? w : fb);
+      MS.lines.forEach((c, i) => { $s('ms_p_' + i).value = sh[i] / 100; MS.touched[i] = true; });
+      msRecalc();
+    }
+    function msRead() {
+      const items = [], errs = [];
+      MS.lines.forEach((c, i) => {
+        const stock = parseInt(c.qte) || 1, q = parseInt($s('ms_q_' + i).value), p = parseFloat($s('ms_p_' + i).value);
+        if (!(q >= 1 && q <= stock)) errs.push('Quantité de « ' + c.nom + ' » : entre 1 et ' + stock);
+        if (!isFinite(p) || p < 0) errs.push('Prix de « ' + c.nom + ' » : montant à saisir');
+        items.push({ c, qty: q, price: p });
+      });
+      const f = id => { const v = parseFloat($s(id).value); return isFinite(v) && v > 0 ? v : 0; };
+      if (parseFloat($s('ms_fp').value) < 0 || parseFloat($s('ms_fo').value) < 0) errs.push('Frais : montants négatifs impossibles');
+      if (!$s('ms_date').value) errs.push('Date de vente à saisir');
+      return { items, errs, shared: { plateforme: $s('ms_plat').value, date: $s('ms_date').value, fraisPlat: f('ms_fp'), fraisPort: f('ms_fo') } };
+    }
+    function msRecalc() {
+      const el = $s('msSummary'); if (!el) return;
+      const R = msRead(), ok = R.items.filter(it => it.qty >= 1 && isFinite(it.price) && it.price >= 0);
+      const w = ok.map(it => finC(it.price)), fp = saleAllocate(finC(R.shared.fraisPlat), w), fo = saleAllocate(finC(R.shared.fraisPort), w);
+      const ca = w.reduce((s, x) => s + x, 0), fees = finC(R.shared.fraisPlat) + finC(R.shared.fraisPort);
+      // même règle que le tableau de bord : le bénéfice ne compte que les lignes dont le coût d'achat est connu (avec leur part de frais)
+      let profit = 0, withCost = 0, without = 0;
+      ok.forEach((it, i) => {
+        const q = Math.min(parseInt(it.c.qte) || 1, it.qty);
+        if (finHas(it.c.prixAchat) || finHas(it.c.fraisAchat)) { withCost += q; profit += w[i] - fp[i] - fo[i] - Math.round(((parseFloat(it.c.prixAchat) || 0) + (parseFloat(it.c.fraisAchat) || 0)) * q * 100); } else without += q;
+      });
+      const nb = ok.reduce((s, it) => s + Math.min(parseInt(it.c.qte) || 1, it.qty), 0);
+      let h = '<p class="font-semibold">' + nb + ' carte' + (nb > 1 ? 's' : '') + ' · total ' + formatEuro(ca / 100) + '</p><p class="text-slate-500">Frais ' + formatEuro(fees / 100) + ' · recettes nettes ' + formatEuro((ca - fees) / 100) + '</p>';
+      if (withCost) h += '<p class="font-semibold ' + (profit >= 0 ? 'text-emerald-500' : 'text-rose-500') + '">Bénéfice : ' + (profit >= 0 ? '+' : '') + formatEuro(profit / 100) + (without ? ' <span class="text-slate-400 font-normal">(hors ' + without + ' carte' + (without > 1 ? 's' : '') + ' sans prix d\'achat)</span>' : '') + '</p>';
+      el.innerHTML = h;
+    }
+    function msApply() {
+      const R = msRead();
+      if (R.errs.length) { showToast(R.errs[0], 'bg-rose-500'); return; }
+      const r = saleApply(R.items, R.shared), n = r.lines.reduce((s, c) => s + (parseInt(c.qte) || 1), 0), total = r.lines.reduce((s, c) => s + finC(c.prixVendu), 0);
+      INV.sel.clear(); saveState(); $s('msModal').remove(); refreshAll();
+      showToast('Vente enregistrée : ' + n + ' carte' + (n > 1 ? 's' : '') + ' · ' + formatEuro(total / 100));
+    }
+
+    // Historique des ventes : transactions, détail, annulation
+    const SALES = { open: null, shown: 30 };
+    function salesOpen() { SALES.open = null; SALES.shown = 30; uiModal('salesModal', 'Historique des ventes', ''); salesRender(); }
+    function salesToggle(k) { SALES.open = SALES.open === k ? null : k; salesRender(); }
+    function salesMore() { SALES.shown += 30; salesRender(); }
+    function salesRender() {
+      const body = $s('salesModalBody'); if (!body) return;
+      const g = saleGroups(), E = n => formatEuro(n / 100), S = n => (n >= 0 ? '+' : '') + E(n);
+      if (!g.length) { body.innerHTML = '<p class="text-sm text-slate-500">Aucune vente enregistrée.</p>'; return; }
+      const T = finTotals(g.flatMap(x => x.lines));
+      let h = '<p class="text-xs text-slate-500">' + g.length + ' vente' + (g.length > 1 ? 's' : '') + ' · chiffre d\'affaires ' + E(T.ca) + (T.ventesAvecCout ? ' · bénéfice ' + S(T.benefice) : '') + '</p><div class="space-y-2">';
+      g.slice(0, SALES.shown).forEach(x => {
+        const open = SALES.open === x.key;
+        h += '<div class="rounded-xl border border-slate-200 dark:border-obs-border"><button data-k="' + esc2(x.key) + '" onclick="salesToggle(this.dataset.k)" class="tap-btn w-full px-3 py-2.5 flex items-center justify-between gap-3 text-left"><div class="min-w-0"><p class="text-sm font-semibold">' + saleFmtDate(x.date) + (x.platform ? ' · ' + esc2(x.platform) : '') + '</p><p class="text-[11px] text-slate-400">' + x.count + ' carte' + (x.count > 1 ? 's' : '') + (x.fees ? ' · frais ' + E(x.fees) : '') + (x.withCost ? ' · bénéfice ' + S(x.benefice) : '') + '</p></div><span class="font-mono font-bold text-sm shrink-0">' + E(x.ca) + '</span></button>';
+        if (open) {
+          h += '<div class="px-3 pb-3 space-y-1.5 border-t border-slate-100 dark:border-obs-border pt-2">' + x.lines.map(c => {
+            const l = finLine(c);
+            return '<div class="flex items-start justify-between gap-3 text-xs"><div class="min-w-0"><p class="font-semibold truncate">' + esc2(c.nom) + ' × ' + l.q + '</p><p class="text-[11px] text-slate-400 truncate">' + esc2([c.set, c.numero].filter(Boolean).join(' · ')) + (l.fraisV ? ' · frais ' + E(l.fraisV) : '') + (l.hasCost ? ' · bénéfice ' + S(l.rev - l.fraisV - l.cost) : '') + '</p></div><span class="font-mono shrink-0">' + E(l.rev) + '</span></div>';
+          }).join('') + '<button data-k="' + esc2(x.key) + '" onclick="salesCancel(this.dataset.k)" class="tap-btn mt-2 w-full py-2 rounded-xl text-xs font-bold text-rose-500 border border-rose-500/40">Annuler la vente</button></div>';
+        }
+        h += '</div>';
+      });
+      h += '</div>' + (g.length > SALES.shown ? '<button onclick="salesMore()" class="tap-btn w-full py-2.5 rounded-xl text-xs font-bold border border-slate-200 dark:border-obs-border">Afficher plus (' + (g.length - SALES.shown) + ')</button>' : '');
+      body.innerHTML = h;
+    }
+    function salesCancel(k) {
+      const x = saleGroups().find(g => g.key === k); if (!x) return;
+      if (!confirm('Annuler cette vente (' + x.count + ' carte' + (x.count > 1 ? 's' : '') + ', ' + formatEuro(x.ca / 100) + ') ?\n\nLes cartes repassent en stock (ou en vente si un prix affiché existe). Prix de vente, date et frais sont effacés.')) return;
+      const m = saleCancelLines(x.lines, null, true);
+      SALES.open = null; saveState(); refreshAll(); salesRender();
+      showToast('Vente annulée' + (m ? ' · ' + m + ' ligne' + (m > 1 ? 's' : '') + ' recollée' + (m > 1 ? 's' : '') + ' au stock' : ''));
+    }
+
+    // Vente rapide : le prix suit la quantité tant qu'on ne l'a pas saisi, et le bénéfice de la vente s'affiche en direct
+    const QS = { c: null, unit: 0, touched: false };
+    function qsQtyChanged() {
+      if (!QS.touched) { const q = Math.max(1, parseInt($s('qsQty').value) || 1); $s('qsPrice').value = QS.unit ? Math.round(QS.unit * q * 100) / 100 : ''; }
+      qsRecalc();
+    }
+    function qsPriceTyped() { QS.touched = true; qsRecalc(); }
+    function qsRecalc() {
+      const el = $s('qsProfit'); if (!el) return; const c = QS.c;
+      if (!c || !(finHas(c.prixAchat) || finHas(c.fraisAchat))) { el.classList.add('hidden'); return; }
+      const q = Math.min(parseInt(c.qte) || 1, Math.max(1, parseInt($s('qsQty').value) || 1));
+      const p = finC($s('qsPrice').value) - finC($s('qsFraisPlat').value) - finC($s('qsFraisPort').value) - Math.round(((parseFloat(c.prixAchat) || 0) + (parseFloat(c.fraisAchat) || 0)) * q * 100);
+      el.textContent = 'Bénéfice de cette vente : ' + (p >= 0 ? '+' : '') + formatEuro(p / 100);
+      el.className = 'col-span-2 text-xs font-semibold ' + (p >= 0 ? 'text-emerald-500' : 'text-rose-500');
+    }
+
+    // Coût du lot : répartit un prix d'achat (et des frais) sur les cartes sélectionnées
+    const SPLIT = { mode: 'equal' };
+    function selSplitCost() {
+      if (!INV.sel.size) { showToast('Sélectionne au moins une carte', 'bg-amber-400'); return; }
+      SPLIT.mode = 'equal';
+      uiModal('splitModal', 'Coût du lot', '');
+      $s('splitModalBody').innerHTML = `
+        <p class="text-xs text-slate-500">Répartit le prix payé pour un lot sur les cartes sélectionnées. Le coût obtenu est enregistré par carte.</p>
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="block text-xs font-medium text-slate-500 mb-1">Prix du lot (€)</label><input type="number" step="any" min="0" inputmode="decimal" id="sp_total" oninput="splitRender()" placeholder="0.00" class="w-full px-3.5 py-2.5 rounded-xl font-mono bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border" /></div>
+          <div><label class="block text-xs font-medium text-slate-500 mb-1">Frais du lot (€, facultatif)</label><input type="number" step="any" min="0" inputmode="decimal" id="sp_frais" oninput="splitRender()" placeholder="0.00" class="w-full px-3.5 py-2.5 rounded-xl font-mono bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border" /></div>
+        </div>
+        <div id="spModes" class="grid grid-cols-2 gap-2"></div>
+        <div id="spInfo" class="rounded-xl bg-slate-50 dark:bg-obs-elevated px-3 py-2.5 text-xs space-y-1"></div>
+        <div class="grid grid-cols-2 gap-2 pt-1"><button onclick="$s('splitModal').remove()" class="tap-btn py-2.5 rounded-xl text-xs font-bold border border-slate-200 dark:border-obs-border">Annuler</button><button id="spApply" onclick="splitApply()" class="tap-btn py-2.5 rounded-xl text-xs font-bold bg-emerald-500 text-white">Répartir</button></div>`;
+      splitRender();
+    }
+    function splitSetMode(m) { SPLIT.mode = m; splitRender(); }
+    function splitLines() { return cards.filter(c => INV.sel.has(c.id)); }
+    function splitRender() {
+      const lines = splitLines(), total = parseFloat(($s('sp_total') || {}).value), frais = parseFloat(($s('sp_frais') || {}).value) || 0;
+      const nb = lines.reduce((s, c) => s + (parseInt(c.qte) || 1), 0), ok = isFinite(total) && total >= 0 && frais >= 0 && lines.length > 0;
+      const btn = (m, l) => '<button onclick="splitSetMode(\'' + m + '\')" class="tap-btn py-2.5 rounded-xl text-xs font-bold border ' + (SPLIT.mode === m ? 'bg-sky-500 text-white border-sky-500' : 'border-slate-200 dark:border-obs-border') + '">' + l + '</button>';
+      $s('spModes').innerHTML = btn('equal', 'Parts égales') + btn('prorata', 'Au prorata de la cote');
+      let h = '<p>' + lines.length + ' ligne' + (lines.length > 1 ? 's' : '') + ' · ' + nb + ' carte' + (nb > 1 ? 's' : '') + '</p>';
+      if (ok) {
+        const u = finSplit(lines, total, SPLIT.mode), sum = lines.reduce((s, c, i) => s + Math.round(u[i] * (parseInt(c.qte) || 1) * 100), 0);
+        h += '<p>Coût moyen : ' + formatEuro(nb ? total / nb : 0) + ' par carte</p>';
+        if (Math.abs(sum - Math.round(total * 100)) > 0) h += '<p class="text-slate-400">Écart d\'arrondi : ' + formatEuro((sum - Math.round(total * 100)) / 100) + '</p>';
+        const had = lines.filter(c => finHas(c.prixAchat)).length;
+        if (had) h += '<p class="text-amber-500">' + had + ' ligne' + (had > 1 ? 's ont' : ' a') + ' déjà un prix d\'achat : ' + (had > 1 ? 'il sera remplacé' : 'il sera remplacé') + '.</p>';
+        if (SPLIT.mode === 'prorata' && !lines.some(c => parseFloat(c.prixEstime) > 0)) h += '<p class="text-amber-500">Aucune cote renseignée : parts égales utilisées.</p>';
+      } else h += '<p class="text-slate-400">Saisis le prix du lot.</p>';
+      $s('spInfo').innerHTML = h;
+      const b = $s('spApply'); if (b) { b.disabled = !ok; b.classList.toggle('opacity-40', !ok); }
+    }
+    function splitApply() {
+      const lines = splitLines(), total = parseFloat($s('sp_total').value), frais = parseFloat($s('sp_frais').value);
+      if (!lines.length || !isFinite(total) || total < 0) return;
+      const u = finSplit(lines, total, SPLIT.mode), f = isFinite(frais) && frais > 0 ? finSplit(lines, frais, SPLIT.mode) : null;
+      lines.forEach((c, i) => { c.prixAchat = u[i]; if (f) c.fraisAchat = f[i]; });
+      saveState(); refreshAll(); $s('splitModal').remove();
+      showToast('Coût réparti sur ' + lines.length + ' ligne' + (lines.length > 1 ? 's' : ''));
+    }
+
     function getDaysListed(c) {
       if (c.statut !== 'En vente' || !c.dateMiseEnVente) return null;
       const start = new Date(c.dateRelance || c.dateMiseEnVente);
@@ -1586,6 +1944,8 @@
           <select id="selStatut" onchange="selApply('statut', this)" class="${st}"><option value="">Statut…</option><option>À trier</option><option>En stock</option><option>En vente</option></select>
           <select id="selLoc" onchange="selApply('emplacement', this)" class="${st}"></select>
           <select id="selPlat" onchange="selApply('plateforme', this)" class="${st}"><option value="">Plateforme…</option>${['Vinted', 'Cardmarket', 'eBay', 'Leboncoin', 'Main propre'].map(p => `<option>${p}</option>`).join('')}</select>
+          <button onclick="selSellMulti()" class="tap-btn px-3 py-2 rounded-xl text-xs font-bold bg-emerald-500 text-white">Vendre la sélection</button>
+          <button onclick="selSplitCost()" class="tap-btn px-3 py-2 rounded-xl text-xs font-bold border border-slate-200 dark:border-obs-border">Coût du lot</button>
           <button onclick="selDelete()" class="tap-btn px-3 py-2 rounded-xl text-xs font-bold text-rose-500 border border-rose-500/40">Supprimer</button></div>`;
         document.body.appendChild(bar);
       }
@@ -1596,6 +1956,10 @@
       const v = el.value; el.value = '';
       if (!v) return;
       if (!INV.sel.size) { showToast('Sélectionne au moins une carte', 'bg-amber-400'); return; }
+      if (field === 'statut' && v !== 'Vendu') {
+        const soldSel = cards.filter(c => INV.sel.has(c.id) && c.statut === 'Vendu');
+        if (soldSel.length) { if (!saleAskCancel(soldSel, v)) return; saleCancelLines(soldSel, v, true); }
+      }
       INV.sel.forEach(id => {
         const c = cards.find(x => x.id === id); if (!c) return;
         if (field === 'statut') { c.statut = v; if (v === 'En vente' && !c.dateMiseEnVente) c.dateMiseEnVente = getTodayStr(); }
@@ -1660,7 +2024,7 @@
       'moveCardLocation', 'quickSetSortField', 'finalizeSortCard', 'inlineChangeStatus', 'cycleMobileStatus', 'duplicateCard', 'deleteCardById',
       'saveThresholds', 'bumpListing', 'openCardModal', 'saveCardForm', 'deleteCurrentFormCard', 'openSellModal', 'confirmQuickSell',
       'handleExcelImport', 'parseExcelFile', 'phAdd', 'phAddFiles', 'phWebcam', 'phRemove', 'setFormStatus',
-      'trashOpen', 'trashRestore', 'trashRestoreAll', 'trashEmpty', 'snapOpen', 'snapRestore', 'pxRefreshAll', 'pxLookup'];
+      'trashOpen', 'trashRestore', 'trashRestoreAll', 'trashEmpty', 'snapOpen', 'snapRestore', 'pxRefreshAll', 'pxLookup', 'selSplitCost', 'splitApply', 'selSellMulti', 'msApply', 'salesCancel'];
     function demoBlocked() {
       showToast("Mode démo en lecture seule : connecte-toi pour utiliser l'appli", 'bg-amber-400');
       sbOpenAuth('login'); setTimeout(() => { try { refreshAll(); } catch (e) {} }, 0);
@@ -1912,7 +2276,7 @@
     }
 
     // ===== Pied de page, version et textes légaux =====
-    const APP_VERSION = '0.5.0';
+    const APP_VERSION = '0.5.2';
     const APP_BUILD = '2026-12-14';
     // ⚠ À COMPLÉTER avec tes informations réelles (elles s'affichent dans les mentions légales).
     const SITE_INFO = {
@@ -2003,6 +2367,26 @@
 
     // Notes de version : une entrée par version, la plus récente en premier (à tenir à jour avec CHANGELOG.md).
     const PATCH_NOTES = [
+      { v: '0.5.2', d: '2026-12-15', titre: 'Ventes de plusieurs cartes', sections: [
+        { t: 'Nouveautés', i: [
+          "« Vendre la sélection » : une seule vente pour plusieurs cartes, avec la quantité et le prix de chaque ligne, la plateforme, la date et les frais de la vente. Un prix global peut être réparti au prorata de la cote.",
+          "Les frais de plateforme et de port sont répartis entre les lignes au centime près, et le bénéfice de la vente s'affiche en direct.",
+          "Nouvel « Historique des ventes » dans Mes données : toutes les transactions, leur détail et un bouton « Annuler la vente ».",
+          "Annuler une vente remet les cartes en stock, efface le prix, la date et les frais, et recolle les lignes identiques.",
+          "Une colonne « N° de vente » est ajoutée en fin de fichier à l'export ; à l'import, les lignes qui portent le même numéro forment une seule vente."
+        ] },
+        { t: 'Corrigé', i: ["Repasser à la main une ligne vendue en stock propose maintenant d'annuler sa vente, au lieu de laisser des données de vente orphelines."] }
+      ] },
+      { v: '0.5.1', d: '2026-12-14', titre: 'Finances : coûts, frais et bénéfice', sections: [
+        { t: 'Nouveautés', i: [
+          "Saisis le prix d'achat et les frais d'achat de chaque carte (par carte), ainsi que les frais de plateforme et de port à la vente.",
+          "Nouvelle carte « Bénéfice réalisé » sur le tableau de bord et section « Rentabilité » : total des achats, dépenses annexes, valeur du stock, chiffre d'affaires, recettes nettes, bénéfice réalisé et plus-value potentielle. Elles apparaissent dès qu'un prix d'achat ou des frais sont saisis.",
+          "Dans la sélection multiple, « Coût du lot » répartit le prix d'un lot sur les cartes choisies.",
+          "La fenêtre de vente affiche le bénéfice de la vente en direct, et le prix suit la quantité vendue.",
+          "Import et export : quatre nouvelles colonnes en fin de fichier (les anciens fichiers restent compatibles)."
+        ] },
+        { t: 'Corrigé', i: ["Le formulaire précise maintenant « Prix vendu (€, total) » : c'est le total de la ligne vendue, comme dans la fenêtre de vente."] }
+      ] },
       { v: '0.5.0', d: '2026-12-14', titre: 'Import et export plus sûrs', sections: [
         { t: 'Nouveautés', i: [
           "Avant d'importer un fichier, une fenêtre montre ce qui va être ajouté, ce qui existe déjà et les lignes à corriger.",
@@ -2444,6 +2828,7 @@
       const rows = cards.filter(c => c.statut === 'Vendu' && (c.dateVente || '').startsWith(ym)).sort((a, b) => a.dateVente.localeCompare(b.dateVente));
       if (!rows.length) { showToast('Aucune vente en ' + recapLabel(ym), 'bg-amber-400'); return; }
       const eur = n => (Number(n) || 0).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
+      const FT = finTotals(rows);
       const qty = c => parseInt(c.qte) || 1, total = rows.reduce((t, c) => t + (parseFloat(c.prixVendu) || 0), 0), nb = rows.reduce((t, c) => t + qty(c), 0);
       const group = key => { const g = {}; rows.forEach(c => { const k = c[key] || 'Non précisé'; g[k] = g[k] || { n: 0, e: 0 }; g[k].n += qty(c); g[k].e += parseFloat(c.prixVendu) || 0; }); return Object.entries(g).sort((a, b) => b[1].e - a[1].e); };
       const tbl = (title, g) => `<div class="box"><h3>${title}</h3><table>${g.map(([k, v]) => `<tr><td>${escH(k)}</td><td class="r">${v.n} carte${v.n > 1 ? 's' : ''}</td><td class="r b">${eur(v.e)}</td></tr>`).join('')}</table></div>`;
@@ -2459,7 +2844,7 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
 @media print{.bar{display:none}body{padding:0}}</style></head><body>
 <div class="bar"><button onclick="window.print()">Imprimer / Enregistrer en PDF</button></div>
 <h1>Récap des ventes · ${escH(recapLabel(ym))}</h1><p class="sub">TCG Manager · édité le ${new Date().toLocaleDateString('fr-FR')}</p>
-<div class="kpis"><div class="kpi"><small>Chiffre d'affaires</small><b>${eur(total)}</b></div><div class="kpi"><small>Cartes vendues</small><b>${nb}</b></div><div class="kpi"><small>Ventes (lignes)</small><b>${rows.length}</b></div><div class="kpi"><small>Prix moyen par carte</small><b>${eur(total / nb)}</b></div></div>
+<div class="kpis"><div class="kpi"><small>Chiffre d'affaires</small><b>${eur(total)}</b></div><div class="kpi"><small>Cartes vendues</small><b>${nb}</b></div><div class="kpi"><small>Ventes (lignes)</small><b>${rows.length}</b></div><div class="kpi"><small>Prix moyen par carte</small><b>${eur(total / nb)}</b></div>${FT.hasData ? `<div class="kpi"><small>Recettes nettes</small><b>${eur(FT.net / 100)}</b></div><div class="kpi"><small>Bénéfice${FT.ventesSansCout ? ' (hors ' + FT.ventesSansCout + ' sans prix d\'achat)' : ''}</small><b>${eur(FT.benefice / 100)}</b></div>` : ''}</div>
 <div class="g">${tbl('Par licence', group('licence'))}${tbl('Par plateforme', group('plateforme'))}</div>
 <table class="det"><thead><tr><th>Date</th><th>Carte</th><th class="r">Qté</th><th>Plateforme</th><th class="r">Prix de vente</th></tr></thead><tbody>${detail}
 <tr class="tot"><td colspan="2">Total</td><td class="r">${nb}</td><td></td><td class="r">${eur(total)}</td></tr></tbody></table></body></html>`;
@@ -2527,6 +2912,7 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
 
       syncDatalistsAndFilters();
       renderDashboard();
+      renderFinance();
       renderSortAndStorage();
       renderInventory();
       renderAlerts();
@@ -3256,6 +3642,14 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
     function inlineChangeStatus(id, newSt) {
       const c = cards.find(x => x.id === id);
       if (!c) return;
+      if (c.statut === 'Vendu' && newSt !== 'Vendu') {
+        if (!saleAskCancel([c], newSt)) { renderInventory(); return; }
+        if (newSt === 'En vente' && !c.prixAffiche && c.prixEstime) c.prixAffiche = c.prixEstime;
+        const m = saleCancelLines([c], newSt, true);
+        saveState(); refreshAll();
+        showToast('Vente annulée : ' + c.nom + ' → ' + newSt + (m ? ' (recollée au stock)' : ''));
+        return;
+      }
       if (newSt === 'Vendu') {
         openSellModal(id);
         renderInventory();
@@ -3426,6 +3820,10 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
         document.getElementById('f_dateMiseEnVente').value = c.dateMiseEnVente || '';
         document.getElementById('f_prixVendu').value = c.prixVendu ?? '';
         document.getElementById('f_dateVente').value = c.dateVente || '';
+        document.getElementById('f_fraisPlateforme').value = c.fraisPlateforme ?? '';
+        document.getElementById('f_fraisPort').value = c.fraisPort ?? '';
+        document.getElementById('f_prixAchat').value = c.prixAchat ?? '';
+        document.getElementById('f_fraisAchat').value = c.fraisAchat ?? '';
         document.getElementById('f_notes').value = c.notes || '';
         phLoad(c.photos); pxLoad(c);
         document.getElementById('f_deleteBtn').classList.remove('hidden');
@@ -3450,6 +3848,7 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
       e.preventDefault();
       const id = document.getElementById('f_id').value;
       const toNum = (v) => v === '' ? null : parseFloat(v);
+      const money = (id) => { const v = toNum(document.getElementById(id).value); return v !== null && isFinite(v) && v >= 0 ? v : null; };
 
       const data = {
         id: id || 'card_' + Date.now(),
@@ -3469,6 +3868,7 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
         prixAffiche: toNum(document.getElementById('f_prixAffiche').value),
         dateMiseEnVente: document.getElementById('f_dateMiseEnVente').value,
         prixVendu: toNum(document.getElementById('f_prixVendu').value),
+        fraisPlateforme: money('f_fraisPlateforme'), fraisPort: money('f_fraisPort'), prixAchat: money('f_prixAchat'), fraisAchat: money('f_fraisAchat'),
         dateVente: document.getElementById('f_dateVente').value,
         notes: document.getElementById('f_notes').value.trim(),
         photos: PH.cur.slice(),
@@ -3480,6 +3880,12 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
         const changed = prev ? prevEst !== data.prixEstime : data.prixEstime > 0;
         data.prixMaj = (PX.applied || changed) ? getTodayStr() : ((prev && prev.prixMaj) || '');
       }
+      const prevSold = id ? cards.find(x => x.id === id) : null;
+      let saleCleared = false;
+      if (prevSold && prevSold.statut === 'Vendu' && data.statut !== 'Vendu') {
+        if (!saleAskCancel([prevSold], data.statut)) return;
+        Object.assign(data, { prixVendu: null, dateVente: '', fraisPlateforme: null, fraisPort: null }); saleCleared = true;
+      }
       phCleanup(id);
 
       if (data.emplacement && !prefs.customLocations.includes(data.emplacement)) {
@@ -3490,7 +3896,7 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
 
       if (id) {
         const idx = cards.findIndex(x => x.id === id);
-        if (idx !== -1) cards[idx] = { ...cards[idx], ...data };
+        if (idx !== -1) { cards[idx] = { ...cards[idx], ...data }; if (saleCleared) delete cards[idx].venteId; }
         showToast("Carte mise à jour");
       } else {
         cards.unshift(data);
@@ -3515,6 +3921,8 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
       document.getElementById('qsId').value = c.id;
       document.getElementById('qsTitle').textContent = `${c.nom} (${c.set || c.licence})`;
       document.getElementById('qsPrice').value = c.prixAffiche || c.prixEstime || '';
+      QS.c = c; QS.unit = parseFloat(c.prixAffiche) || parseFloat(c.prixEstime) || 0; QS.touched = false;
+      document.getElementById('qsFraisPlat').value = ''; document.getElementById('qsFraisPort').value = '';
       document.getElementById('qsPlatform').value = c.plateforme || 'Vinted';
       document.getElementById('qsDate').value = getTodayStr();
       const maxQ = parseInt(c.qte) || 1;
@@ -3522,6 +3930,7 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
       document.getElementById('qsQty').max = maxQ;
       document.getElementById('qsQtyMax').textContent = `(sur ${maxQ})`;
       document.getElementById('qsQtyWrap').classList.toggle('hidden', maxQ <= 1);
+      qsRecalc();
       document.getElementById('sellModalOverlay').classList.remove('overlay-closed');
     }
 
@@ -3535,21 +3944,13 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
       if (!c) return;
       const stock = parseInt(c.qte) || 1;
       const qty = Math.min(stock, Math.max(1, parseInt(document.getElementById('qsQty').value) || 1));
-      let sold = c;
-      if (qty < stock) {
-        // Vente partielle : on garde le reste en stock/en vente et on crée une ligne « Vendu »
-        sold = { ...c, id: 'v_' + Date.now(), qte: qty };
-        c.qte = stock - qty;
-        cards.push(sold);
-      }
-      sold.statut = 'Vendu';
-      sold.prixVendu = parseFloat(document.getElementById('qsPrice').value) || 0;
-      sold.plateforme = document.getElementById('qsPlatform').value;
-      sold.dateVente = document.getElementById('qsDate').value || getTodayStr();
+      const fee = f => { const v = parseFloat(document.getElementById(f).value); return isFinite(v) && v >= 0 ? v : 0; };
+      const r = saleApply([{ c, qty, price: parseFloat(document.getElementById('qsPrice').value) || 0 }],
+        { plateforme: document.getElementById('qsPlatform').value, date: document.getElementById('qsDate').value, fraisPlat: fee('qsFraisPlat'), fraisPort: fee('qsFraisPort') });
       saveState();
       closeSellModal();
       refreshAll();
-      showToast(`Vendu ${formatEuro(sold.prixVendu)} !`);
+      showToast(`Vendu ${formatEuro(r.lines[0].prixVendu)} !`);
     }
 
     let listingCardId = null;
@@ -3685,7 +4086,12 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
       { f: 'dateVente', label: 'Date de vente', al: ['Date de vente'] },
       { f: 'prixVendu', label: 'Prix de vente réel (€)', al: ['Prix de vente réel (€)', 'Prix vendu'] },
       { f: 'emplacement', label: 'Emplacement', al: ['Emplacement'] },
-      { f: 'notes', label: 'Notes', al: ['Notes', 'Note'] }
+      { f: 'notes', label: 'Notes', al: ['Notes', 'Note'] },
+      { f: 'fraisPlateforme', label: 'Frais de plateforme (€)', al: ['Frais de plateforme (€)', 'Frais de plateforme'], opt: true },
+      { f: 'fraisPort', label: 'Frais de port (€)', al: ['Frais de port (€)', 'Frais de port', 'Frais d\'expédition'], opt: true },
+      { f: 'prixAchat', label: 'Prix d\'achat (€ / carte)', al: ['Prix d\'achat (€ / carte)', 'Prix d\'achat'], opt: true },
+      { f: 'fraisAchat', label: 'Frais d\'achat (€ / carte)', al: ['Frais d\'achat (€ / carte)', 'Frais d\'achat'], opt: true },
+      { f: 'venteId', label: 'N° de vente', al: ['N° de vente', 'Numéro de vente', 'Vente'], opt: true }
     ];
 
     // Nombre : accepte 1234.56, 1 234,56 €, 1.234,56, 1,234.56 ; renvoie { n, bad }
@@ -3732,7 +4138,7 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
       IMP_COLS.forEach(col => {
         let found;
         for (const al of col.al) { found = keys.find(k => pxNorm(k) === pxNorm(al)); if (found !== undefined) break; }
-        if (found !== undefined) map[col.f] = found; else missing.push(col.label);
+        if (found !== undefined) map[col.f] = found; else if (!col.opt) missing.push(col.label);
       });
       return { map, missing };
     }
@@ -3772,8 +4178,12 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
         statut, plateforme: str('plateforme'), prixAffiche: num('prixAffiche', 'prix affiché', null),
         dateMiseEnVente: dt('dateMiseEnVente', 'date de mise en vente'), dateRelance: dt('dateRelance', 'date de relance'),
         dateVente: dt('dateVente', 'date de vente'), prixVendu: num('prixVendu', 'prix de vente', null),
-        emplacement: str('emplacement'), notes: str('notes', 2000)
+        emplacement: str('emplacement'), notes: str('notes', 2000),
+        fraisPlateforme: num('fraisPlateforme', 'frais de plateforme', null), fraisPort: num('fraisPort', 'frais de port', null),
+        prixAchat: num('prixAchat', 'prix d\'achat', null), fraisAchat: num('fraisAchat', 'frais d\'achat', null)
       };
+      const vid = str('venteId', 60);
+      if (statut === 'Vendu' && vid) { if (/^[\w.\-]{1,60}$/.test(vid)) c.venteId = vid; else warn('n° de vente invalide « ' + shown(vid) + ' » : ignoré'); }
       if (statut === 'Vendu') {
         if (c.prixVendu === null) warn('vendu sans prix de vente : non compté dans le chiffre d\'affaires');
         if (!c.dateVente) warn('vendu sans date de vente');
@@ -3848,10 +4258,12 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
           langue: s(o.langue) || 'FR', etat: s(o.etat) || 'Proche du neuf', qte: Math.max(1, Math.round(nz(o.qte, 1))),
           prixEstime: nz(o.prixEstime, 0), prixMaj: dt(o.prixMaj), statut, plateforme: s(o.plateforme),
           prixAffiche: nz(o.prixAffiche, null), dateMiseEnVente: dt(o.dateMiseEnVente), dateRelance: dt(o.dateRelance),
-          dateVente: dt(o.dateVente), prixVendu: nz(o.prixVendu, null), emplacement: s(o.emplacement), notes: s(o.notes, 2000), photos
+          dateVente: dt(o.dateVente), prixVendu: nz(o.prixVendu, null), emplacement: s(o.emplacement), notes: s(o.notes, 2000), photos,
+          fraisPlateforme: nz(o.fraisPlateforme, null), fraisPort: nz(o.fraisPort, null), prixAchat: nz(o.prixAchat, null), fraisAchat: nz(o.fraisAchat, null)
         };
         if (/^[\w.\-]{1,100}$/.test(s(o.tcgdexId, 100))) c.tcgdexId = s(o.tcgdexId, 100);
         if (nz(o.prixMarche, 0) > 0) { c.prixMarche = o.prixMarche; c.prixMarcheMaj = dt(o.prixMarcheMaj) || getTodayStr(); }
+        if (statut === 'Vendu' && /^[\w.\-]{1,60}$/.test(s(o.venteId, 60))) c.venteId = s(o.venteId, 60);
         out.cards.push(c);
       });
       return out;
@@ -3955,7 +4367,9 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
           const okSnap = await sbSnapshot('avant import', before);
           if (!okSnap && !confirm('⚠ La sauvegarde en ligne avant import a échoué.\n\nImporter quand même ?')) { if (IMP) IMP.busy = false; showToast('Import annulé', 'bg-amber-400'); return; }
         }
-        const stamp = Date.now(), fresh = plan.add.map((c, i) => (P.kind === 'json' ? { ...c } : { ...c, id: 'imp_' + stamp + '_' + i }));
+        const stamp = Date.now(), ns = 'vte_i' + stamp.toString(36) + '_';
+        // numéros de vente d'un fichier externe (1, 2, 3…) : préfixés pour ne jamais se mélanger aux ventes existantes ; ceux de l'appli (vte_…) sont conservés
+        const fresh = plan.add.map((c, i) => { const n = P.kind === 'json' ? { ...c } : { ...c, id: 'imp_' + stamp + '_' + i }; if (n.venteId && !/^vte_/.test(n.venteId)) n.venteId = ns + n.venteId; return n; });
         plan.bump.forEach(b => { b.card.qte = (parseInt(b.card.qte) || 1) + b.qty; });
         if (mode === 'replace') cards = fresh; else cards.push(...fresh);
         const locs = P.kind === 'json' ? [...(P.locations || []), ...fresh.map(c => c.emplacement)] : fresh.map(c => c.emplacement);
@@ -4016,7 +4430,9 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
         ['Prix unitaire estimé (€)', c => nb(c.prixEstime || 0)], ['Date dernière estimation', c => c.prixMaj || ''], ['Valeur totale (€)', c => nb(lineTotalEstime(c))],
         ['Statut', c => txt(c.statut)], ['Plateforme', c => txt(c.plateforme)], ['Prix affiché (€)', c => nb(c.prixAffiche)], ['Date de mise en vente', c => c.dateMiseEnVente || ''],
         ['Date de dernière relance', c => c.dateRelance || ''], ['Date de vente', c => c.dateVente || ''], ['Prix de vente réel (€)', c => nb(c.prixVendu)],
-        ['Emplacement', c => txt(c.emplacement)], ['Notes', c => txt(c.notes)]
+        ['Emplacement', c => txt(c.emplacement)], ['Notes', c => txt(c.notes)],
+        ['Frais de plateforme (€)', c => nb(c.fraisPlateforme)], ['Frais de port (€)', c => nb(c.fraisPort)], ['Prix d\'achat (€ / carte)', c => nb(c.prixAchat)], ['Frais d\'achat (€ / carte)', c => nb(c.fraisAchat)],
+        ['N° de vente', c => txt(c.statut === 'Vendu' ? (c.venteId || '') : '')]
       ];
       return '\uFEFF' + [cols.map(c => c[0]).join(';')].concat(list.map(c => cols.map(col => col[1](c)).join(';'))).join('\r\n') + '\r\n';
     }
@@ -4078,7 +4494,12 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
           'Date de vente': c.dateVente || '',
           'Prix de vente réel (€)': c.prixVendu ?? '',
           'Emplacement': c.emplacement,
-          'Notes': c.notes
+          'Notes': c.notes,
+          'Frais de plateforme (€)': c.fraisPlateforme ?? '',
+          'Frais de port (€)': c.fraisPort ?? '',
+          'Prix d\'achat (€ / carte)': c.prixAchat ?? '',
+          'Frais d\'achat (€ / carte)': c.fraisAchat ?? '',
+          'N° de vente': c.statut === 'Vendu' ? (c.venteId || '') : ''
         }));
         XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(invRows), 'Inventaire');
 
@@ -4105,15 +4526,31 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
             { 'Indicateur': 'Valeur estimée du stock actif (€)', 'Valeur': stockVal },
             { 'Indicateur': 'Chiffre d\'affaires réalisé (€)', 'Valeur': soldRev }
           ];
+          const FT = finTotals(cards);
+          if (FT.hasData) dashRows.push(
+            { 'Indicateur': 'Total des achats, hors frais (€)', 'Valeur': FT.achats / 100 },
+            { 'Indicateur': 'Dépenses annexes : frais d\'achat et de vente (€)', 'Valeur': FT.annexes / 100 },
+            { 'Indicateur': 'Recettes nettes (€)', 'Valeur': FT.net / 100 },
+            { 'Indicateur': 'Bénéfice réalisé (€)', 'Valeur': FT.benefice / 100 },
+            { 'Indicateur': 'Plus-value potentielle du stock (€)', 'Valeur': FT.plusValue / 100 },
+            { 'Indicateur': 'Cartes vendues sans prix d\'achat (non comptées dans le bénéfice)', 'Valeur': FT.ventesSansCout }
+          );
           XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dashRows), 'Tableau de bord');
           const agg = {};
           cards.filter(c => c.statut === 'Vendu' && c.dateVente).forEach(c => {
             const k = c.dateVente.slice(0, 7) + '|' + c.licence;
-            agg[k] = agg[k] || { 'Mois': c.dateVente.slice(0, 7), 'Licence': c.licence, 'Cartes vendues': 0, 'Recettes (€)': 0 };
+            agg[k] = agg[k] || { 'Mois': c.dateVente.slice(0, 7), 'Licence': c.licence, 'Cartes vendues': 0, 'Recettes (€)': 0, '_net': 0, '_ben': 0, '_hasCost': false };
             agg[k]['Cartes vendues'] += parseInt(c.qte) || 1;
             agg[k]['Recettes (€)'] += parseFloat(c.prixVendu) || 0;
+            const fl = finLine(c); agg[k]['_net'] += fl.rev - fl.fraisV;
+            if (fl.hasCost) { agg[k]['_ben'] += fl.rev - fl.fraisV - fl.cost; agg[k]['_hasCost'] = true; }
           });
-          const recap = Object.values(agg).sort((a, b) => b['Mois'].localeCompare(a['Mois']));
+          const withFin = FT.hasData;
+          const recap = Object.values(agg).sort((a, b) => b['Mois'].localeCompare(a['Mois'])).map(r => {
+            const o = { 'Mois': r['Mois'], 'Licence': r['Licence'], 'Cartes vendues': r['Cartes vendues'], 'Recettes (€)': r['Recettes (€)'] };
+            if (withFin) { o['Recettes nettes (€)'] = r['_net'] / 100; o['Bénéfice (€)'] = r['_hasCost'] ? r['_ben'] / 100 : ''; }
+            return o;
+          });
           XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(recap.length ? recap : [{ 'Mois': '', 'Licence': '', 'Cartes vendues': 0, 'Recettes (€)': 0 }]), 'Récap mensuel');
         }
 
