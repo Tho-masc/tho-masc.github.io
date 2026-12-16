@@ -732,6 +732,9 @@
           </div>
         </div>
 
+        <!-- À vérifier : incohérences des annonces et des ventes -->
+        <div id="alertsCheck" class="hidden"></div>
+
         <!-- Alerts Cards Grid -->
         <div id="alertsCardsGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5"></div>
       </section>
@@ -1076,6 +1079,10 @@
               <input type="date" id="f_dateVente" class="w-full px-3 py-2.5 rounded-xl font-mono bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border" />
             </div>
             <div>
+              <label class="block text-xs font-medium text-slate-500 mb-1">Annonce réservée depuis</label>
+              <input type="date" id="f_reserveDepuis" class="w-full px-3 py-2.5 rounded-xl font-mono bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border" />
+            </div>
+            <div>
               <label class="block text-xs font-medium text-slate-500 mb-1">Frais de plateforme (€)</label>
               <input type="number" step="any" min="0" inputmode="decimal" id="f_fraisPlateforme" placeholder="0.00" class="w-full px-3.5 py-2.5 rounded-xl font-mono bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border" />
             </div>
@@ -1109,6 +1116,8 @@
               <div id="pxPick" class="space-y-1.5"></div>
               <button id="pxApplyBtn" type="button" onclick="pxUseEstimate()" class="tap-btn hidden w-full py-2 rounded-lg text-xs font-bold border border-slate-200 dark:border-obs-border">Utiliser comme prix estimé</button>
             </div>
+            <div id="f_siblings" style="grid-column: 1 / -1" class="hidden rounded-xl bg-slate-50 dark:bg-obs-elevated p-3"></div>
+            <div id="f_priceHist" style="grid-column: 1 / -1" class="hidden rounded-xl bg-slate-50 dark:bg-obs-elevated p-3"></div>
           </div>
         </div>
 
@@ -1198,6 +1207,7 @@
         <button id="lpCardmarket" onclick="setListingPlatform('Cardmarket')" class="tap-btn py-2.5 rounded-xl text-xs font-bold border border-slate-200 dark:border-obs-border">Cardmarket</button>
       </div>
       <button onclick="phShare()" class="tap-btn w-full mb-3 py-2.5 rounded-xl text-xs font-bold border border-slate-200 dark:border-obs-border">📷 Partager les photos de la carte</button>
+      <div id="lpAlso" class="mb-3 space-y-1.5"></div>
 
       <div>
         <div class="flex items-center justify-between mb-1">
@@ -1510,18 +1520,22 @@
     }
     // items : [{ c: carte, qty, price (€, total de la ligne) }] ; shared : { plateforme, date, fraisPlat, fraisPort } (€, pour toute la vente)
     function saleApply(items, shared) {
-      const venteId = saleNewId(), stamp = Date.now(), w = items.map(it => finC(it.price));
+      const venteId = saleNewId(), stamp = Date.now(), w = items.map(it => finC(it.price)), reminders = [];
       const tp = finC(shared.fraisPlat), to = finC(shared.fraisPort), fp = saleAllocate(tp, w), fo = saleAllocate(to, w), lines = [];
       items.forEach((it, i) => {
         const c = it.c, stock = parseInt(c.qte) || 1, qty = Math.min(stock, Math.max(1, parseInt(it.qty) || 1));
+        const whole = qty >= stock, listedOn = (c.aussiSur && c.aussiSur.length ? [...new Set([...c.aussiSur, c.plateforme].filter(Boolean))] : []).filter(x => x !== shared.plateforme);
         let sold = c;
         if (qty < stock) { sold = { ...c, id: 'v_' + stamp + '_' + i, qte: qty }; c.qte = stock - qty; cards.push(sold); }   // vente partielle : le reste garde son statut
         sold.statut = 'Vendu'; sold.prixVendu = Math.max(0, parseFloat(it.price) || 0); sold.plateforme = shared.plateforme;
         sold.dateVente = shared.date || getTodayStr(); sold.venteId = venteId;
         sold.fraisPlateforme = tp > 0 ? fp[i] / 100 : null; sold.fraisPort = to > 0 ? fo[i] / 100 : null;
+        saleLeaveLocation(sold); delete sold.reserveDepuis;
+        if (whole && listedOn.length) reminders.push({ nom: sold.nom, plateformes: listedOn });
+        if (whole) delete sold.aussiSur;
         lines.push(sold);
       });
-      return { venteId, lines };
+      return { venteId, lines, reminders };
     }
     function saleGroups() {
       const map = new Map();
@@ -1532,6 +1546,8 @@
           ca: T.ca, fees: T.fraisVente, net: T.net, benefice: T.benefice, withCost: T.ventesAvecCout, withoutCost: T.ventesSansCout };
       }).sort((a, b) => b.date.localeCompare(a.date) || b.key.localeCompare(a.key));
     }
+    // La carte vendue sort de son emplacement ; l'ancien emplacement est gardé pour l'annulation de la vente
+    function saleLeaveLocation(c) { if (c.emplacement) { c.ancienEmplacement = c.emplacement; c.emplacement = ''; } }
     function saleClearData(c) { c.prixVendu = null; c.dateVente = ''; c.fraisPlateforme = null; c.fraisPort = null; delete c.venteId; }
     const saleSameNum = (a, b) => (finHas(a) ? parseFloat(a) : null) === (finHas(b) ? parseFloat(b) : null);
     // Recolle une ligne remise en stock à une ligne identique (même carte, statut, emplacement, coût), sans perdre de photo ni de note
@@ -1546,6 +1562,8 @@
       let merged = 0;
       lines.forEach(c => {
         saleClearData(c);
+        if (!c.emplacement && c.ancienEmplacement) c.emplacement = c.ancienEmplacement;
+        delete c.ancienEmplacement;
         c.statut = toStatut || (parseFloat(c.prixAffiche) > 0 ? 'En vente' : 'En stock');
         if (c.statut === 'En vente' && !c.dateMiseEnVente) c.dateMiseEnVente = getTodayStr();
       });
@@ -1642,6 +1660,7 @@
       const r = saleApply(R.items, R.shared), n = r.lines.reduce((s, c) => s + (parseInt(c.qte) || 1), 0), total = r.lines.reduce((s, c) => s + finC(c.prixVendu), 0);
       INV.sel.clear(); saveState(); $s('msModal').remove(); refreshAll();
       showToast('Vente enregistrée : ' + n + ' carte' + (n > 1 ? 's' : '') + ' · ' + formatEuro(total / 100));
+      crosspostNotice(r.reminders);
     }
 
     // Historique des ventes : transactions, détail, annulation
@@ -1661,7 +1680,7 @@
         if (open) {
           h += '<div class="px-3 pb-3 space-y-1.5 border-t border-slate-100 dark:border-obs-border pt-2">' + x.lines.map(c => {
             const l = finLine(c);
-            return '<div class="flex items-start justify-between gap-3 text-xs"><div class="min-w-0"><p class="font-semibold truncate">' + esc2(c.nom) + ' × ' + l.q + '</p><p class="text-[11px] text-slate-400 truncate">' + esc2([c.set, c.numero].filter(Boolean).join(' · ')) + (l.fraisV ? ' · frais ' + E(l.fraisV) : '') + (l.hasCost ? ' · bénéfice ' + S(l.rev - l.fraisV - l.cost) : '') + '</p></div><span class="font-mono shrink-0">' + E(l.rev) + '</span></div>';
+            return '<div class="flex items-start justify-between gap-3 text-xs"><div class="min-w-0"><p class="font-semibold truncate">' + esc2(c.nom) + ' × ' + l.q + '</p><p class="text-[11px] text-slate-400 truncate">' + esc2([c.set, c.numero].filter(Boolean).join(' · ')) + (l.fraisV ? ' · frais ' + E(l.fraisV) : '') + (c.ancienEmplacement ? ' · sortie de ' + esc2(c.ancienEmplacement) : '') + (l.hasCost ? ' · bénéfice ' + S(l.rev - l.fraisV - l.cost) : '') + '</p>' + (saleLineInfo(c) ? '<p class="text-[11px] text-slate-400">' + esc2(saleLineInfo(c)) + '</p>' : '') + '</div><span class="font-mono shrink-0">' + E(l.rev) + '</span></div>';
           }).join('') + '<button data-k="' + esc2(x.key) + '" onclick="salesCancel(this.dataset.k)" class="tap-btn mt-2 w-full py-2 rounded-xl text-xs font-bold text-rose-500 border border-rose-500/40">Annuler la vente</button></div>';
         }
         h += '</div>';
@@ -1675,6 +1694,247 @@
       const m = saleCancelLines(x.lines, null, true);
       SALES.open = null; saveState(); refreshAll(); salesRender();
       showToast('Vente annulée' + (m ? ' · ' + m + ' ligne' + (m > 1 ? 's' : '') + ' recollée' + (m > 1 ? 's' : '') + ' au stock' : ''));
+    }
+
+
+    // ===== Exemplaires : séparer, éclater, regrouper (une ligne = un groupe d'exemplaires identiques) =====
+    const EX = { formSnap: '', id: null };
+    const exNewId = i => 'ex_' + Date.now().toString(36) + (i || 0).toString(36) + Math.random().toString(36).slice(2, 5);
+    const exSameCard = (a, b) => ['licence', 'nom', 'set', 'numero', 'edition', 'langue'].every(f => impN(a[f]) === impN(b[f]));
+    // Détache n exemplaires d'une ligne : la nouvelle ligne reprend tous les champs, à modifier ensuite
+    function exSplit(c, n) {
+      const q = parseInt(c.qte) || 1; if (c.statut === 'Vendu' || q < 2) return null;
+      n = Math.min(q - 1, Math.max(1, parseInt(n) || 1));
+      const copy = { ...c, id: exNewId(), qte: n, photos: [...(c.photos || [])] };
+      c.qte = q - n; cards.splice(cards.indexOf(c) + 1, 0, copy);
+      return copy;
+    }
+    // Une ligne de N cartes devient N lignes d'une carte
+    function exExplode(c) {
+      const q = parseInt(c.qte) || 1; if (c.statut === 'Vendu' || q < 2 || q > 200) return [];
+      const out = []; c.qte = 1;
+      for (let i = 1; i < q; i++) out.push({ ...c, id: exNewId(i), qte: 1, photos: [...(c.photos || [])] });
+      cards.splice(cards.indexOf(c) + 1, 0, ...out);
+      return out;
+    }
+    // '' si b peut être recollée dans a, sinon la raison
+    function exWhyNot(a, b) {
+      if (a.statut === 'Vendu' || b.statut === 'Vendu') return 'ligne vendue';
+      if (!exSameCard(a, b)) return 'carte différente';
+      if (impN(a.etat) !== impN(b.etat)) return 'état différent';
+      if (a.statut !== b.statut) return 'statut différent';
+      if (impN(a.emplacement) !== impN(b.emplacement)) return 'emplacement différent';
+      if (!saleSameNum(a.prixAchat, b.prixAchat) || !saleSameNum(a.fraisAchat, b.fraisAchat)) return 'coût d\'achat différent';
+      if (!saleSameNum(a.prixAffiche, b.prixAffiche) || impN(a.plateforme) !== impN(b.plateforme)) return 'prix affiché ou plateforme différent';
+      if (!(b.photos || []).every(p => (a.photos || []).includes(p))) return 'photos propres à la ligne';
+      if (b.notes && b.notes !== a.notes) return 'notes différentes';
+      return '';
+    }
+    function exRegroupPlan(lines) {
+      const groups = [], alone = [];
+      lines.forEach(c => {
+        if (c.statut === 'Vendu') { alone.push({ c, why: 'ligne vendue' }); return; }
+        const g = groups.find(x => !exWhyNot(x.target, c));
+        if (g) g.members.push(c); else groups.push({ target: c, members: [] });
+      });
+      groups.filter(g => !g.members.length).forEach(g => {
+        const o = lines.find(x => x !== g.target && x.statut !== 'Vendu' && exSameCard(x, g.target));
+        alone.push({ c: g.target, why: o ? (exWhyNot(o, g.target) || exWhyNot(g.target, o) || 'différence entre les lignes') : 'aucune autre ligne identique dans la sélection' });
+      });
+      return { merges: groups.filter(g => g.members.length), alone };
+    }
+    function exOpen(id) {
+      const c = cards.find(x => x.id === id); if (!c || c.statut === 'Vendu') return;
+      const q = parseInt(c.qte) || 1;
+      if (q < 2) { showToast('Cette ligne ne contient qu\'une carte', 'bg-amber-400'); return; }
+      EX.id = id; uiModal('exModal', 'Séparer des exemplaires', '');
+      $s('exModalBody').innerHTML =
+        '<p class="text-xs text-slate-500"><b>' + esc2(c.nom) + '</b> · ' + q + ' cartes dans cette ligne.</p>' +
+        '<div><label class="block text-xs font-medium text-slate-500 mb-1">Exemplaires à détacher (1 à ' + (q - 1) + ')</label><input type="number" id="ex_n" min="1" max="' + (q - 1) + '" step="1" value="1" class="w-full px-3.5 py-2.5 rounded-xl font-mono bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border" /></div>' +
+        '<p class="text-[11px] text-slate-400">Les exemplaires détachés forment une nouvelle ligne qui reprend tous les champs : tu pourras ensuite changer leur état, leur coût, leur statut ou leur emplacement. Rien d\'autre ne change.</p>' +
+        '<div class="grid grid-cols-2 gap-2 pt-1"><button onclick="exApply()" class="tap-btn py-2.5 rounded-xl text-xs font-bold bg-emerald-500 text-white">Séparer</button><button onclick="exExplodeAll()" class="tap-btn py-2.5 rounded-xl text-xs font-bold border border-slate-200 dark:border-obs-border">Tout éclater (' + q + ' lignes)</button></div>';
+    }
+    function exApply() {
+      const c = cards.find(x => x.id === EX.id); if (!c) return;
+      const q = parseInt(c.qte) || 1, n = parseInt($s('ex_n').value);
+      if (!(n >= 1 && n <= q - 1)) { showToast('Choisis entre 1 et ' + (q - 1) + ' exemplaires', 'bg-rose-500'); return; }
+      const copy = exSplit(c, n); if (!copy) return;
+      saveState(); $s('exModal').remove(); refreshAll();
+      showToast(n + ' exemplaire' + (n > 1 ? 's' : '') + ' détaché' + (n > 1 ? 's' : '') + ' : modifie leur fiche');
+      openCardModal(copy.id);
+    }
+    function exExplodeAll() {
+      const c = cards.find(x => x.id === EX.id); if (!c) return;
+      const q = parseInt(c.qte) || 1;
+      if (q > 200) { showToast('Trop de cartes (200 maximum) : sépare par lots', 'bg-rose-500'); return; }
+      if (!confirm('Transformer cette ligne en ' + q + ' lignes d\'une carte ?\n\nChaque exemplaire pourra avoir son état, son coût, son statut et son emplacement.')) return;
+      exExplode(c); saveState(); $s('exModal').remove(); refreshAll(); showToast(q + ' lignes créées');
+    }
+    function selRegroup() {
+      const lines = cards.filter(c => INV.sel.has(c.id));
+      if (lines.length < 2) { showToast('Sélectionne au moins deux lignes', 'bg-amber-400'); return; }
+      const P = exRegroupPlan(lines), after = lines.length - P.merges.reduce((s, g) => s + g.members.length, 0);
+      uiModal('groupModal', 'Regrouper', '');
+      let h = P.merges.length ? '<p class="text-sm font-semibold">' + lines.length + ' lignes → ' + after + ' ligne' + (after > 1 ? 's' : '') + '</p>' +
+        '<div class="rounded-xl bg-slate-50 dark:bg-obs-elevated px-3 py-2.5 space-y-1">' + P.merges.map(g => '<p class="text-xs">' + esc2(g.target.nom) + ' : ' + (1 + g.members.length) + ' lignes → 1 ligne de ' + (g.members.reduce((s, c) => s + (parseInt(c.qte) || 1), parseInt(g.target.qte) || 1)) + ' cartes</p>').join('') + '</div>'
+        : '<p class="text-sm text-slate-500">Aucune ligne de la sélection ne peut être regroupée.</p>';
+      if (P.alone.length) h += '<div class="space-y-1" style="max-height:26vh;overflow-y:auto"><p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Restent séparées</p>' + P.alone.slice(0, 15).map(a => '<p class="text-[11px] text-amber-500">' + esc2(a.c.nom) + ' · ' + esc2(a.why) + '</p>').join('') + (P.alone.length > 15 ? '<p class="text-[11px] text-slate-400">… et ' + (P.alone.length - 15) + ' autre(s)</p>' : '') + '</div>';
+      h += '<div class="grid grid-cols-2 gap-2 pt-1"><button onclick="$s(\'groupModal\').remove()" class="tap-btn py-2.5 rounded-xl text-xs font-bold border border-slate-200 dark:border-obs-border">' + (P.merges.length ? 'Annuler' : 'Fermer') + '</button>' +
+        (P.merges.length ? '<button onclick="exRegroupApply()" class="tap-btn py-2.5 rounded-xl text-xs font-bold bg-emerald-500 text-white">Regrouper</button>' : '') + '</div>';
+      $s('groupModalBody').innerHTML = h;
+    }
+    function exRegroupApply() {
+      const lines = cards.filter(c => INV.sel.has(c.id)), P = exRegroupPlan(lines); let n = 0;
+      P.merges.forEach(g => g.members.forEach(m => { g.target.qte = (parseInt(g.target.qte) || 1) + (parseInt(m.qte) || 1); cards.splice(cards.indexOf(m), 1); INV.sel.delete(m.id); n++; }));
+      saveState(); $s('groupModal').remove(); refreshAll();
+      showToast(n + ' ligne' + (n > 1 ? 's' : '') + ' recollée' + (n > 1 ? 's' : ''));
+    }
+    // Fiche d'une carte : liste des autres lignes de la même carte
+    function exRenderSiblings(id) {
+      const box = $s('f_siblings'); if (!box) return;
+      const c = id ? cards.find(x => x.id === id) : null, sib = c ? cards.filter(o => o.id !== c.id && exSameCard(o, c)) : [];
+      if (!sib.length) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+      box.classList.remove('hidden');
+      box.innerHTML = '<p class="text-xs font-bold mb-2">Autres exemplaires de cette carte</p><div class="space-y-1.5">' + sib.map(o =>
+        '<button type="button" data-id="' + esc2(o.id) + '" onclick="exOpenSibling(this.dataset.id)" class="tap-btn w-full text-left px-3 py-2 rounded-lg text-xs border border-slate-200 dark:border-obs-border flex items-center justify-between gap-2"><span class="min-w-0 truncate">' +
+        (parseInt(o.qte) || 1) + ' × ' + esc2(o.etat || '') + (finHas(o.prixAchat) ? ' · achat ' + formatEuro(o.prixAchat) : '') + (o.statut === 'Vendu' && finHas(o.prixVendu) ? ' · vendu ' + formatEuro(o.prixVendu) : '') +
+        '</span><span class="shrink-0 font-semibold">' + esc2(o.statut) + '</span></button>').join('') + '</div>';
+    }
+    const exFormState = () => [...document.querySelectorAll('#cardEditorForm input, #cardEditorForm select, #cardEditorForm textarea')].map(e => e.value).join('\u0001');
+    function exOpenSibling(id) {
+      if (exFormState() !== EX.formSnap && !confirm('Abandonner les modifications non enregistrées de cette fiche ?')) return;
+      openCardModal(id);
+    }
+
+
+    // ===== Annonces : historique des prix, réservation, contrôles, annonces croisées =====
+    const LIST_PLATFORMS = ['Vinted', 'Cardmarket', 'eBay', 'Leboncoin', 'Main propre'];
+    const RESERVE_ALERT_DAYS = 3;
+    const listDaysSince = d => { const t = new Date(String(d) + 'T00:00:00'); if (isNaN(t.getTime())) return null; const n = new Date(); return Math.max(0, Math.round((n.setHours(0, 0, 0, 0) - t.getTime()) / 86400000)); };
+    const listUnitCost = c => ((finHas(c.prixAchat) || finHas(c.fraisAchat)) ? (parseFloat(c.prixAchat) || 0) + (parseFloat(c.fraisAchat) || 0) : null);
+    // Historique des prix affichés : nouveau tableau à chaque ajout (jamais partagé avec une copie de la ligne) ; 40 entrées maximum
+    function priceLog(c, p, motif, old) {
+      const v = parseFloat(p); if (!(v > 0)) return;
+      let h = Array.isArray(c.prixHistorique) ? c.prixHistorique : [];
+      const o = parseFloat(old);
+      if (!h.length && o > 0) h = [{ d: c.dateMiseEnVente || getTodayStr(), p: o, m: 'mise en vente' }];
+      const last = h[h.length - 1];
+      if (last && last.p === v) { c.prixHistorique = h; return; }
+      c.prixHistorique = [...h, { d: getTodayStr(), p: v, m: motif }].slice(-40);
+    }
+    function renderPriceHistory(id) {
+      const box = $s('f_priceHist'); if (!box) return;
+      const c = id ? cards.find(x => x.id === id) : null, h = c && Array.isArray(c.prixHistorique) ? c.prixHistorique : [];
+      if (!h.length) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+      box.classList.remove('hidden');
+      box.innerHTML = '<p class="text-xs font-bold mb-2">Historique du prix affiché</p><div class="space-y-1">' + h.slice().reverse().map(e =>
+        '<div class="flex items-center justify-between text-xs"><span class="text-slate-500">' + saleFmtDate(e.d) + ' · ' + esc2(e.m) + '</span><span class="font-mono font-semibold">' + formatEuro(e.p) + '</span></div>').join('') + '</div>';
+    }
+
+    // Réservation : simple repère sur la ligne « En vente » (aucun nouveau statut)
+    function toggleReserve(id) {
+      const c = cards.find(x => x.id === id); if (!c || c.statut !== 'En vente') return;
+      if (c.reserveDepuis) { delete c.reserveDepuis; showToast('Réservation annulée : ' + c.nom); }
+      else { c.reserveDepuis = getTodayStr(); showToast(c.nom + ' : annonce réservée'); }
+      saveState(); refreshAll();
+    }
+
+    // Modifier le prix d'une annonce
+    const PE = { id: null };
+    function openPriceEdit(id) {
+      const c = cards.find(x => x.id === id); if (!c || c.statut !== 'En vente') return;
+      PE.id = id; uiModal('priceModal', 'Modifier le prix', '');
+      const cur = parseFloat(c.prixAffiche) || parseFloat(c.prixEstime) || 0;
+      $s('priceModalBody').innerHTML = '<p class="text-xs text-slate-500"><b>' + esc2(c.nom) + '</b> · prix actuel ' + (cur ? formatEuro(cur) : '—') + ' par carte</p>' +
+        '<div><label class="block text-xs font-medium text-slate-500 mb-1">Nouveau prix affiché (€ / carte)</label><input type="number" id="pe_price" min="0" step="any" inputmode="decimal" value="' + (cur || '') + '" oninput="priceEditRecalc()" class="w-full px-3.5 py-2.5 rounded-xl font-mono bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border" /></div>' +
+        '<p id="pe_info" class="text-xs"></p>' +
+        '<div class="grid grid-cols-2 gap-2 pt-1"><button onclick="$s(\'priceModal\').remove()" class="tap-btn py-2.5 rounded-xl text-xs font-bold border border-slate-200 dark:border-obs-border">Annuler</button><button onclick="priceEditApply()" class="tap-btn py-2.5 rounded-xl text-xs font-bold bg-emerald-500 text-white">Enregistrer</button></div>';
+      priceEditRecalc();
+    }
+    function priceEditRecalc() {
+      const c = cards.find(x => x.id === PE.id), el = $s('pe_info'); if (!c || !el) return;
+      const p = parseFloat($s('pe_price').value), uc = listUnitCost(c);
+      if (uc !== null && isFinite(p)) { const m = p - uc; el.textContent = 'Coût d\'achat : ' + formatEuro(uc) + ' par carte · marge avant frais : ' + (m >= 0 ? '+' : '') + formatEuro(m); el.className = 'text-xs ' + (m >= 0 ? 'text-slate-500' : 'text-rose-500 font-semibold'); }
+      else el.textContent = '';
+    }
+    function priceEditApply() {
+      const c = cards.find(x => x.id === PE.id); if (!c) return;
+      const p = parseFloat($s('pe_price').value);
+      if (!(p > 0)) { showToast('Saisis un prix supérieur à 0', 'bg-rose-500'); return; }
+      const uc = listUnitCost(c);
+      if (uc !== null && p < uc && !confirm('Ce prix (' + formatEuro(p) + ') est inférieur à ton coût d\'achat (' + formatEuro(uc) + ' par carte).\n\nEnregistrer quand même ?')) return;
+      const old = parseFloat(c.prixAffiche) || null;
+      c.prixAffiche = Math.round(p * 100) / 100; c.dateRelance = getTodayStr(); priceLog(c, c.prixAffiche, 'modification', old);
+      saveState(); $s('priceModal').remove(); refreshAll();
+      showToast('Prix mis à jour : ' + formatEuro(c.prixAffiche) + (old && old !== c.prixAffiche ? ' (avant : ' + formatEuro(old) + ')' : ''));
+    }
+
+    // Contrôles d'incohérence (bloc « À vérifier » de l'onglet Alertes)
+    function listingIssues() {
+      const out = [], add = (c, kind, msg) => out.push({ id: c.id, kind, nom: c.nom, msg });
+      const sel = cards.filter(c => c.statut === 'En vente');
+      sel.forEach(c => {
+        const p = parseFloat(c.prixAffiche), uc = listUnitCost(c);
+        if (!(p > 0)) add(c, 'prix', 'Pas de prix affiché (la cote est utilisée)');
+        if (!c.plateforme) add(c, 'plateforme', 'Plateforme non renseignée');
+        if (!(c.photos || []).length) add(c, 'photo', 'Aucune photo');
+        if (uc !== null && p > 0 && p < uc) add(c, 'perte', 'Prix affiché (' + formatEuro(p) + ') inférieur au coût d\'achat (' + formatEuro(uc) + ')');
+        if (c.reserveDepuis) { const d = listDaysSince(c.reserveDepuis); if (d !== null && d > RESERVE_ALERT_DAYS) add(c, 'reserve', 'Réservée depuis ' + d + ' jours'); }
+      });
+      const groups = new Map();
+      sel.forEach(c => { const k = ['licence', 'nom', 'set', 'numero', 'edition', 'langue', 'etat'].map(f => impN(c[f])).join('|'); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(c); });
+      groups.forEach(g => {
+        if (g.length < 2) return;
+        const ps = [...new Set(g.map(c => parseFloat(c.prixAffiche) || parseFloat(c.prixEstime) || 0))];
+        if (ps.length > 1) add(g[0], 'doublon', g.length + ' annonces de la même carte au même état, à des prix différents (' + ps.map(formatEuro).join(', ') + ')');
+      });
+      cards.filter(c => c.statut === 'Vendu').forEach(c => {
+        if (!(parseFloat(c.prixVendu) > 0)) add(c, 'vente', 'Vente enregistrée sans prix');
+        else if (!c.dateVente) add(c, 'vente', 'Vente enregistrée sans date');
+      });
+      return out;
+    }
+    function renderListingIssues() {
+      const box = $s('alertsCheck'); if (!box) return;
+      const iss = listingIssues();
+      if (!iss.length) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+      box.classList.remove('hidden');
+      box.innerHTML = '<div class="rounded-2xl bg-white dark:bg-obs-card border border-amber-500/30 p-4 shadow-sm"><p class="text-sm font-bold mb-1">À vérifier (' + iss.length + ')</p><div class="divide-y divide-slate-100 dark:divide-obs-border">' +
+        iss.slice(0, 15).map(i => '<div class="flex items-center justify-between gap-3 py-2"><div class="min-w-0"><p class="text-xs font-semibold truncate">' + esc2(i.nom) + '</p><p class="text-[11px] text-amber-500">' + esc2(i.msg) + '</p></div><button data-id="' + esc2(i.id) + '" onclick="openCardModal(this.dataset.id)" class="tap-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-200 dark:border-obs-border">Ouvrir</button></div>').join('') +
+        '</div>' + (iss.length > 15 ? '<p class="text-[11px] text-slate-400 pt-2">… et ' + (iss.length - 15) + ' autre' + (iss.length - 15 > 1 ? 's' : '') + '</p>' : '') + '</div>';
+    }
+
+    // Annonces croisées : « aussi publiée sur … » et rappel à la vente
+    function renderAlso() {
+      const box = $s('lpAlso'); if (!box) return;
+      const c = cards.find(x => x.id === listingCardId); if (!c) { box.innerHTML = ''; return; }
+      const on = c.aussiSur || [];
+      box.innerHTML = '<p class="text-xs font-medium text-slate-500">Aussi publiée sur</p><div class="flex flex-wrap gap-2">' + LIST_PLATFORMS.filter(p => p !== c.plateforme).map(p =>
+        '<button type="button" data-p="' + esc2(p) + '" onclick="toggleAlso(this.dataset.p)" class="tap-btn px-3 py-1.5 rounded-full text-xs font-bold border ' + (on.includes(p) ? 'bg-sky-500 text-white border-sky-500' : 'border-slate-200 dark:border-obs-border') + '">' + esc2(p) + '</button>').join('') + '</div>';
+    }
+    function toggleAlso(p) {
+      const c = cards.find(x => x.id === listingCardId); if (!c || !LIST_PLATFORMS.includes(p)) return;
+      const on = c.aussiSur || []; const next = on.includes(p) ? on.filter(x => x !== p) : [...on, p];
+      if (next.length) c.aussiSur = next; else delete c.aussiSur;
+      saveState(); renderAlso(); renderAlerts();
+    }
+    function crosspostNotice(rem) {
+      if (!rem || !rem.length) return;
+      uiModal('crossModal', 'Retire les autres annonces', '');
+      $s('crossModalBody').innerHTML = '<p class="text-xs text-slate-500">Ces cartes sont vendues mais encore annoncées ailleurs. Supprime ces annonces pour éviter une double vente :</p>' +
+        '<div class="rounded-xl bg-slate-50 dark:bg-obs-elevated px-3 py-2.5 space-y-1">' + rem.map(r => '<p class="text-xs"><b>' + esc2(r.nom) + '</b> · ' + r.plateformes.map(esc2).join(', ') + '</p>').join('') + '</div>' +
+        '<button onclick="$s(\'crossModal\').remove()" class="tap-btn w-full py-2.5 rounded-xl text-xs font-bold bg-emerald-500 text-white">C\'est noté</button>';
+    }
+    // Annonce liée à la vente : délai de vente et écart de prix, pour l'historique des ventes
+    function saleLineInfo(c) {
+      const out = [];
+      if (c.dateMiseEnVente && c.dateVente) {
+        const a = new Date(c.dateMiseEnVente + 'T00:00:00'), b = new Date(c.dateVente + 'T00:00:00');
+        if (!isNaN(a) && !isNaN(b)) { const d = Math.round((b - a) / 86400000); if (d >= 0) out.push('mise en vente le ' + saleFmtDate(c.dateMiseEnVente) + ' · vendue en ' + d + ' jour' + (d > 1 ? 's' : '')); }
+      }
+      const q = parseInt(c.qte) || 1, pa = parseFloat(c.prixAffiche), pv = parseFloat(c.prixVendu);
+      if (pa > 0 && pv >= 0) out.push('affiché ' + formatEuro(pa) + ' → vendu ' + formatEuro(pv / q) + ' / carte');
+      return out.join(' · ');
     }
 
     // Vente rapide : le prix suit la quantité tant qu'on ne l'a pas saisi, et le bénéfice de la vente s'affiche en direct
@@ -1748,6 +2008,7 @@
 
     function getAlertLevel(c) {
       if (c.statut !== 'En vente') return null;
+      if (c.reserveDepuis) return 'OK';
       const d = getDaysListed(c);
       if (d === null) return 'OK';
       if (d >= prefs.thresholdUrgent) return 'Urgent';
@@ -1771,7 +2032,7 @@
     }
 
     function getAllLocations() {
-      const fromCards = cards.map(c => c.emplacement).filter(Boolean);
+      const fromCards = cards.filter(c => c.statut !== 'Vendu').map(c => c.emplacement).filter(Boolean);
       return [...new Set([...prefs.customLocations, ...fromCards])].sort();
     }
 
@@ -1945,6 +2206,7 @@
           <select id="selLoc" onchange="selApply('emplacement', this)" class="${st}"></select>
           <select id="selPlat" onchange="selApply('plateforme', this)" class="${st}"><option value="">Plateforme…</option>${['Vinted', 'Cardmarket', 'eBay', 'Leboncoin', 'Main propre'].map(p => `<option>${p}</option>`).join('')}</select>
           <button onclick="selSellMulti()" class="tap-btn px-3 py-2 rounded-xl text-xs font-bold bg-emerald-500 text-white">Vendre la sélection</button>
+          <button onclick="selRegroup()" class="tap-btn px-3 py-2 rounded-xl text-xs font-bold border border-slate-200 dark:border-obs-border">Regrouper</button>
           <button onclick="selSplitCost()" class="tap-btn px-3 py-2 rounded-xl text-xs font-bold border border-slate-200 dark:border-obs-border">Coût du lot</button>
           <button onclick="selDelete()" class="tap-btn px-3 py-2 rounded-xl text-xs font-bold text-rose-500 border border-rose-500/40">Supprimer</button></div>`;
         document.body.appendChild(bar);
@@ -1962,7 +2224,7 @@
       }
       INV.sel.forEach(id => {
         const c = cards.find(x => x.id === id); if (!c) return;
-        if (field === 'statut') { c.statut = v; if (v === 'En vente' && !c.dateMiseEnVente) c.dateMiseEnVente = getTodayStr(); }
+        if (field === 'statut') { c.statut = v; if (v !== 'En vente') delete c.reserveDepuis; if (v === 'En vente' && !c.dateMiseEnVente) c.dateMiseEnVente = getTodayStr(); }
         else if (field === 'emplacement') c.emplacement = v === '__none' ? '' : v;
         else c.plateforme = v;
       });
@@ -1987,10 +2249,10 @@
         body: JSON.stringify({ prefixes: gone.flatMap(b => [b + '.jpg', b + '_t.jpg']) }) })).catch(() => {});
     }
     function deleteLocation(loc) {
-      const n = cards.filter(c => c.emplacement === loc).length;
+      const n = cards.filter(c => c.emplacement === loc && c.statut !== 'Vendu').length;
       if (!confirm(n ? `Supprimer l'emplacement « ${loc} » ?\n\nLes ${n} carte${n > 1 ? 's' : ''} qui s'y trouvent passeront en « Non rangé ».` : `Supprimer l'emplacement « ${loc} » ?`)) return;
       prefs.customLocations = prefs.customLocations.filter(l => l !== loc);
-      cards.forEach(c => { if (c.emplacement === loc) c.emplacement = ''; });
+      cards.forEach(c => { if (c.emplacement === loc) c.emplacement = ''; if (c.ancienEmplacement === loc) delete c.ancienEmplacement; });
       saveState(); refreshAll(); showToast(`Emplacement « ${loc} » supprimé`);
     }
     const phCanCam = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) && window.matchMedia('(hover: hover)').matches;
@@ -2024,7 +2286,7 @@
       'moveCardLocation', 'quickSetSortField', 'finalizeSortCard', 'inlineChangeStatus', 'cycleMobileStatus', 'duplicateCard', 'deleteCardById',
       'saveThresholds', 'bumpListing', 'openCardModal', 'saveCardForm', 'deleteCurrentFormCard', 'openSellModal', 'confirmQuickSell',
       'handleExcelImport', 'parseExcelFile', 'phAdd', 'phAddFiles', 'phWebcam', 'phRemove', 'setFormStatus',
-      'trashOpen', 'trashRestore', 'trashRestoreAll', 'trashEmpty', 'snapOpen', 'snapRestore', 'pxRefreshAll', 'pxLookup', 'selSplitCost', 'splitApply', 'selSellMulti', 'msApply', 'salesCancel'];
+      'trashOpen', 'trashRestore', 'trashRestoreAll', 'trashEmpty', 'snapOpen', 'snapRestore', 'pxRefreshAll', 'pxLookup', 'selSplitCost', 'splitApply', 'selSellMulti', 'msApply', 'salesCancel', 'exOpen', 'exApply', 'exExplodeAll', 'selRegroup', 'exRegroupApply', 'toggleReserve', 'priceEditApply', 'toggleAlso'];
     function demoBlocked() {
       showToast("Mode démo en lecture seule : connecte-toi pour utiliser l'appli", 'bg-amber-400');
       sbOpenAuth('login'); setTimeout(() => { try { refreshAll(); } catch (e) {} }, 0);
@@ -2276,7 +2538,7 @@
     }
 
     // ===== Pied de page, version et textes légaux =====
-    const APP_VERSION = '0.5.2';
+    const APP_VERSION = '0.5.4';
     const APP_BUILD = '2026-12-14';
     // ⚠ À COMPLÉTER avec tes informations réelles (elles s'affichent dans les mentions légales).
     const SITE_INFO = {
@@ -2367,6 +2629,25 @@
 
     // Notes de version : une entrée par version, la plus récente en premier (à tenir à jour avec CHANGELOG.md).
     const PATCH_NOTES = [
+      { v: '0.5.4', d: '2026-12-16', titre: 'Annonces : prix, réservation et contrôles', sections: [
+        { t: 'Nouveautés', i: [
+          "Historique des prix affichés : chaque relance ou modification est enregistrée et visible dans la fiche de la carte.",
+          "Nouveau bouton « Modifier le prix » dans les annonces. La relance -10 % affiche l'ancien prix et te prévient si le nouveau prix passe sous ton coût d'achat.",
+          "Annonce réservée : un repère sur la ligne (bouton « Réserver » ou date dans la fiche). Une annonce réservée n'est plus signalée à relancer.",
+          "Bloc « À vérifier » en haut des Alertes : annonce sans prix, sans plateforme ou sans photo, prix sous le coût d'achat, réservation de plus de 3 jours, même carte à des prix différents, vente sans prix ou sans date.",
+          "Dans la fenêtre d'annonce, « Aussi publiée sur » : à la vente, un rappel te dit où supprimer les autres annonces.",
+          "L'historique des ventes indique la date de mise en vente, le délai de vente et l'écart entre le prix affiché et le prix vendu."
+        ] }
+      ] },
+      { v: '0.5.3', d: '2026-12-15', titre: 'Exemplaires et sortie d\'emplacement', sections: [
+        { t: 'Nouveautés', i: [
+          "Séparer des exemplaires : sur une ligne de plusieurs cartes, détache un ou plusieurs exemplaires pour leur donner un autre état, un autre coût, un autre statut ou un autre emplacement. « Tout éclater » crée une ligne par carte.",
+          "Regrouper : dans la sélection multiple, recolle les lignes identiques et indique pourquoi les autres restent séparées.",
+          "Dans la fiche d'une carte, la liste « Autres exemplaires de cette carte » permet de passer de l'un à l'autre.",
+          "Quand une carte est vendue, elle sort de son emplacement. L'historique indique d'où elle sort, et annuler la vente la remet à sa place."
+        ] },
+        { t: 'Corrigé', i: ["Un emplacement n'est plus proposé ni compté à cause de cartes déjà vendues."] }
+      ] },
       { v: '0.5.2', d: '2026-12-15', titre: 'Ventes de plusieurs cartes', sections: [
         { t: 'Nouveautés', i: [
           "« Vendre la sélection » : une seule vente pour plusieurs cartes, avec la quantité et le prix de chaque ligne, la plateforme, la date et les frais de la vente. Un prix global peut être réparti au prorata de la cote.",
@@ -3549,6 +3830,9 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
                   <button onclick="openCardModal('${c.id}')" title="Modifier" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-obs-elevated">
                     <svg class="w-4 h-4"><use href="#ic-edit"/></svg>
                   </button>
+                  ${(parseInt(c.qte) || 1) > 1 && c.statut !== 'Vendu' ? `<button onclick="exOpen('${c.id}')" title="Séparer des exemplaires" class="p-1.5 rounded-lg text-slate-400 hover:text-sky-400 hover:bg-sky-500/10">
+                    <svg class="w-4 h-4"><use href="#ic-layers"/></svg>
+                  </button>` : ''}
                   <button onclick="duplicateCard('${c.id}')" title="Dupliquer" class="p-1.5 rounded-lg text-slate-400 hover:text-sky-400 hover:bg-sky-500/10">
                     <svg class="w-4 h-4"><use href="#ic-copy"/></svg>
                   </button>
@@ -3656,9 +3940,11 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
         return;
       }
       c.statut = newSt;
+      if (newSt !== 'En vente') delete c.reserveDepuis;
       if (newSt === 'En vente') {
         if (!c.dateMiseEnVente) c.dateMiseEnVente = getTodayStr();
         if (!c.prixAffiche && c.prixEstime) c.prixAffiche = c.prixEstime;
+        priceLog(c, c.prixAffiche, 'mise en vente');
       }
       saveState();
       refreshAll();
@@ -3676,7 +3962,8 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
     function duplicateCard(id) {
       const orig = cards.find(c => c.id === id);
       if (!orig) return;
-      cards.unshift({ ...orig, id: 'card_' + Date.now(), nom: orig.nom + ' (Copie)' });
+      const copy = { ...orig, id: 'card_' + Date.now(), nom: orig.nom + ' (Copie)' }; delete copy.reserveDepuis;
+      cards.unshift(copy);
       saveState();
       refreshAll();
       showToast(`Carte dupliquée : ${orig.nom}`);
@@ -3712,6 +3999,7 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
     }
 
     function renderAlerts() {
+      renderListingIssues();
       const listings = cards
         .filter(c => c.statut === 'En vente')
         .map(c => ({ ...c, d: getDaysListed(c) ?? 0, level: getAlertLevel(c) }))
@@ -3736,6 +4024,8 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
 
       grid.innerHTML = listings.map(c => {
         let badge = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-500">OK · ${c.d}j</span>`;
+        if (c.reserveDepuis) badge = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-500/15 text-sky-500">🔒 Réservée · ${listDaysSince(c.reserveDepuis) ?? 0}j</span>`;
+        else
         if (c.level === 'Urgent') badge = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/15 text-rose-500">🚨 Urgent · ${c.d}j</span>`;
         else if (c.level === 'À relancer') badge = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-500">⚠️ À relancer · ${c.d}j</span>`;
 
@@ -3745,7 +4035,7 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
               <div class="min-w-0">
                 <div class="flex items-center gap-2">
                   ${badge}
-                  <span class="text-xs font-semibold text-slate-400">${esc2(c.plateforme || '')}</span>
+                  <span class="text-xs font-semibold text-slate-400">${esc2(c.plateforme || '')}${(c.aussiSur || []).length ? ' · aussi sur ' + c.aussiSur.map(esc2).join(', ') : ''}</span>
                 </div>
                 <h4 class="text-sm font-bold mt-1.5 truncate">${esc2(c.nom)}</h4>
                 <p class="text-xs text-slate-500 truncate">${esc2(c.licence)} · ${esc2(c.set || '')}</p>
@@ -3757,14 +4047,22 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
             </div>
 
             <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 dark:border-obs-border">
-              <button onclick="bumpListing('${c.id}')" class="tap-btn py-2 px-3 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 text-xs font-bold flex items-center justify-center gap-1.5">
+              ${c.reserveDepuis ? `<button onclick="toggleReserve('${c.id}')" class="tap-btn py-2 px-3 rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-400 text-xs font-bold flex items-center justify-center gap-1.5">
+                <span>Annuler la réservation</span>
+              </button>` : `<button onclick="bumpListing('${c.id}')" class="tap-btn py-2 px-3 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 text-xs font-bold flex items-center justify-center gap-1.5">
                 <svg class="w-3.5 h-3.5"><use href="#ic-refresh"/></svg>
                 <span>-10% &amp; Relancer</span>
-              </button>
+              </button>`}
               <button onclick="openSellModal('${c.id}')" class="tap-btn py-2 px-3 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-xs font-bold flex items-center justify-center gap-1.5">
                 <svg class="w-3.5 h-3.5"><use href="#ic-check"/></svg>
                 <span>Vendu</span>
               </button>
+              <button onclick="openPriceEdit('${c.id}')" class="tap-btn py-2 px-3 rounded-xl border border-slate-200 dark:border-obs-border text-xs font-bold flex items-center justify-center gap-1.5">
+                <span>Modifier le prix</span>
+              </button>
+              ${c.reserveDepuis ? '<span></span>' : `<button onclick="toggleReserve('${c.id}')" class="tap-btn py-2 px-3 rounded-xl border border-slate-200 dark:border-obs-border text-xs font-bold flex items-center justify-center gap-1.5">
+                <span>Réserver</span>
+              </button>`}
             </div>
           </div>
         `;
@@ -3774,12 +4072,15 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
     function bumpListing(id) {
       const c = cards.find(x => x.id === id);
       if (!c) return;
-      const base = parseFloat(c.prixAffiche) || parseFloat(c.prixEstime) || 0;
-      if (base > 0) c.prixAffiche = Math.max(1, Math.round(base * 0.9 * 2) / 2);
+      if (c.reserveDepuis) { showToast('Annonce réservée : annule la réservation pour relancer', 'bg-amber-400'); return; }
+      const old = parseFloat(c.prixAffiche) || null, base = old || parseFloat(c.prixEstime) || 0;
+      const np = base > 0 ? Math.max(1, Math.round(base * 0.9 * 2) / 2) : null, uc = listUnitCost(c);
+      if (np !== null && uc !== null && np < uc && !confirm('Le prix relancé (' + formatEuro(np) + ') est inférieur à ton coût d\'achat (' + formatEuro(uc) + ' par carte).\n\nRelancer quand même ?')) return;
+      if (np !== null) { c.prixAffiche = np; priceLog(c, np, 'relance', old); }
       c.dateRelance = getTodayStr();
       saveState();
       refreshAll();
-      showToast(`Annonce relancée à ${formatEuro(c.prixAffiche)}`);
+      showToast('Annonce relancée à ' + formatEuro(c.prixAffiche) + (old && old !== np ? ' (avant : ' + formatEuro(old) + ')' : ''));
     }
 
     // -----------------------------------------------------------------------
@@ -3820,6 +4121,7 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
         document.getElementById('f_dateMiseEnVente').value = c.dateMiseEnVente || '';
         document.getElementById('f_prixVendu').value = c.prixVendu ?? '';
         document.getElementById('f_dateVente').value = c.dateVente || '';
+        document.getElementById('f_reserveDepuis').value = c.reserveDepuis || '';
         document.getElementById('f_fraisPlateforme').value = c.fraisPlateforme ?? '';
         document.getElementById('f_fraisPort').value = c.fraisPort ?? '';
         document.getElementById('f_prixAchat').value = c.prixAchat ?? '';
@@ -3837,6 +4139,7 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
         document.getElementById('f_qte').value = 1;
         document.getElementById('f_deleteBtn').classList.add('hidden');
       }
+      exRenderSiblings(id); renderPriceHistory(id); EX.formSnap = exFormState();
       document.getElementById('cardModalOverlay').classList.remove('overlay-closed');
     }
 
@@ -3857,7 +4160,7 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
         numero: document.getElementById('f_numero').value.trim(),
         licence: document.getElementById('f_licence').value.trim(),
         set: document.getElementById('f_set').value.trim(),
-        emplacement: document.getElementById('f_emplacement').value.trim() || 'Classeur',
+        emplacement: document.getElementById('f_emplacement').value.trim() || (document.getElementById('f_statut').value === 'Vendu' ? '' : 'Classeur'),
         etat: document.getElementById('f_etat').value,
         langue: document.getElementById('f_langue').value,
         rarete: document.getElementById('f_rarete').value.trim(),
@@ -3870,6 +4173,7 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
         prixVendu: toNum(document.getElementById('f_prixVendu').value),
         fraisPlateforme: money('f_fraisPlateforme'), fraisPort: money('f_fraisPort'), prixAchat: money('f_prixAchat'), fraisAchat: money('f_fraisAchat'),
         dateVente: document.getElementById('f_dateVente').value,
+        reserveDepuis: document.getElementById('f_statut').value === 'En vente' ? document.getElementById('f_reserveDepuis').value : '',
         notes: document.getElementById('f_notes').value.trim(),
         photos: PH.cur.slice(),
         ...pxData()
@@ -3882,9 +4186,11 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
       }
       const prevSold = id ? cards.find(x => x.id === id) : null;
       let saleCleared = false;
+      if (!(prevSold && prevSold.statut === 'Vendu') && data.statut === 'Vendu' && data.emplacement) { data.ancienEmplacement = data.emplacement; data.emplacement = ''; }
       if (prevSold && prevSold.statut === 'Vendu' && data.statut !== 'Vendu') {
         if (!saleAskCancel([prevSold], data.statut)) return;
         Object.assign(data, { prixVendu: null, dateVente: '', fraisPlateforme: null, fraisPort: null }); saleCleared = true;
+        if (prevSold.ancienEmplacement && !document.getElementById('f_emplacement').value.trim()) data.emplacement = prevSold.ancienEmplacement;
       }
       phCleanup(id);
 
@@ -3894,13 +4200,20 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
       if (data.statut === 'En vente' && !data.dateMiseEnVente) data.dateMiseEnVente = getTodayStr();
       if (data.statut === 'Vendu' && !data.dateVente) data.dateVente = getTodayStr();
 
+      const priorStatut = prevSold ? prevSold.statut : null, priorPrice = prevSold ? parseFloat(prevSold.prixAffiche) : NaN;
+      const noReserve = !data.reserveDepuis;
+      if (noReserve) delete data.reserveDepuis;
       if (id) {
         const idx = cards.findIndex(x => x.id === id);
-        if (idx !== -1) { cards[idx] = { ...cards[idx], ...data }; if (saleCleared) delete cards[idx].venteId; }
+        if (idx !== -1) { cards[idx] = { ...cards[idx], ...data }; if (saleCleared) { delete cards[idx].venteId; delete cards[idx].ancienEmplacement; } if (noReserve) delete cards[idx].reserveDepuis; }
         showToast("Carte mise à jour");
       } else {
         cards.unshift(data);
         showToast("Carte ajoutée");
+      }
+      if (data.statut === 'En vente' && parseFloat(data.prixAffiche) > 0 && (priorStatut !== 'En vente' || parseFloat(data.prixAffiche) !== priorPrice)) {
+        const saved = cards.find(x => x.id === data.id);
+        if (saved) priceLog(saved, data.prixAffiche, priorStatut !== 'En vente' ? 'mise en vente' : 'fiche', priorStatut === 'En vente' ? priorPrice : null);
       }
 
       saveState();
@@ -3951,6 +4264,7 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
       closeSellModal();
       refreshAll();
       showToast(`Vendu ${formatEuro(r.lines[0].prixVendu)} !`);
+      crosspostNotice(r.reminders);
     }
 
     let listingCardId = null;
@@ -3994,6 +4308,7 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
       }
       document.getElementById('genTitleInput').value = title;
       document.getElementById('genDescInput').value = desc;
+      renderAlso();
       ['Vinted', 'Cardmarket'].forEach(n => {
         const on = n === p, el = document.getElementById('lp' + n);
         el.classList.toggle('bg-obs-orange', on); el.classList.toggle('text-white', on);
@@ -4183,6 +4498,7 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
         prixAchat: num('prixAchat', 'prix d\'achat', null), fraisAchat: num('fraisAchat', 'frais d\'achat', null)
       };
       const vid = str('venteId', 60);
+      if (statut === 'Vendu' && c.emplacement) { c.ancienEmplacement = c.emplacement; c.emplacement = ''; }
       if (statut === 'Vendu' && vid) { if (/^[\w.\-]{1,60}$/.test(vid)) c.venteId = vid; else warn('n° de vente invalide « ' + shown(vid) + ' » : ignoré'); }
       if (statut === 'Vendu') {
         if (c.prixVendu === null) warn('vendu sans prix de vente : non compté dans le chiffre d\'affaires');
@@ -4201,7 +4517,7 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
       const seen = new Map();
       rows.forEach((row, i) => {
         const c = impRow(row, map, i + 2, out.issues); if (!c) return;
-        const k = c.statut === 'Vendu' ? impKeySold(c) : impKeyStrict(c);
+        const k = c.statut === 'Vendu' ? impKeySold(c) : impKeyStrict(c) + '|' + (c.prixAchat === null ? '' : c.prixAchat) + '|' + (c.fraisAchat === null ? '' : c.fraisAchat);
         if (seen.has(k)) out.issues.push({ line: i + 2, lvl: 'warn', m: 'ligne identique à la ligne ' + seen.get(k) + ' du fichier : doublon possible' }); else seen.set(k, i + 2);
         out.cards.push(c);
       });
@@ -4264,6 +4580,13 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
         if (/^[\w.\-]{1,100}$/.test(s(o.tcgdexId, 100))) c.tcgdexId = s(o.tcgdexId, 100);
         if (nz(o.prixMarche, 0) > 0) { c.prixMarche = o.prixMarche; c.prixMarcheMaj = dt(o.prixMarcheMaj) || getTodayStr(); }
         if (statut === 'Vendu' && /^[\w.\-]{1,60}$/.test(s(o.venteId, 60))) c.venteId = s(o.venteId, 60);
+        if (statut === 'Vendu' && s(o.ancienEmplacement, 100)) c.ancienEmplacement = s(o.ancienEmplacement, 100);
+        if (Array.isArray(o.prixHistorique)) {
+          const hh = o.prixHistorique.filter(e => e && typeof e === 'object' && typeof e.d === 'string' && impDate(e.d).v && typeof e.p === 'number' && isFinite(e.p) && e.p > 0 && ['mise en vente', 'relance', 'modification', 'fiche'].includes(e.m)).slice(-40).map(e => ({ d: impDate(e.d).v, p: e.p, m: e.m }));
+          if (hh.length) c.prixHistorique = hh;
+        }
+        if (statut === 'En vente' && typeof o.reserveDepuis === 'string' && impDate(o.reserveDepuis).v) c.reserveDepuis = impDate(o.reserveDepuis).v;
+        if (Array.isArray(o.aussiSur)) { const aa = [...new Set(o.aussiSur.filter(x => LIST_PLATFORMS.includes(x)))].slice(0, 4); if (aa.length) c.aussiSur = aa; }
         out.cards.push(c);
       });
       return out;
@@ -4430,7 +4753,7 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
         ['Prix unitaire estimé (€)', c => nb(c.prixEstime || 0)], ['Date dernière estimation', c => c.prixMaj || ''], ['Valeur totale (€)', c => nb(lineTotalEstime(c))],
         ['Statut', c => txt(c.statut)], ['Plateforme', c => txt(c.plateforme)], ['Prix affiché (€)', c => nb(c.prixAffiche)], ['Date de mise en vente', c => c.dateMiseEnVente || ''],
         ['Date de dernière relance', c => c.dateRelance || ''], ['Date de vente', c => c.dateVente || ''], ['Prix de vente réel (€)', c => nb(c.prixVendu)],
-        ['Emplacement', c => txt(c.emplacement)], ['Notes', c => txt(c.notes)],
+        ['Emplacement', c => txt(c.emplacement || (c.statut === 'Vendu' ? c.ancienEmplacement : '') || '')], ['Notes', c => txt(c.notes)],
         ['Frais de plateforme (€)', c => nb(c.fraisPlateforme)], ['Frais de port (€)', c => nb(c.fraisPort)], ['Prix d\'achat (€ / carte)', c => nb(c.prixAchat)], ['Frais d\'achat (€ / carte)', c => nb(c.fraisAchat)],
         ['N° de vente', c => txt(c.statut === 'Vendu' ? (c.venteId || '') : '')]
       ];
@@ -4493,7 +4816,7 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
           'Date de dernière relance': c.dateRelance || '',
           'Date de vente': c.dateVente || '',
           'Prix de vente réel (€)': c.prixVendu ?? '',
-          'Emplacement': c.emplacement,
+          'Emplacement': c.emplacement || (c.statut === 'Vendu' ? c.ancienEmplacement : '') || '',
           'Notes': c.notes,
           'Frais de plateforme (€)': c.fraisPlateforme ?? '',
           'Frais de port (€)': c.fraisPort ?? '',

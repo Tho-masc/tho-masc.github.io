@@ -2,6 +2,45 @@
 
 Chaque version est listée avec ce qui a été ajouté, corrigé ou modifié. Le design n'est jamais modifié sans validation.
 
+## 0.5.4 — 16/12/2026 · Lot 7 : annonces
+
+**Ajouté**
+- **Historique des prix affichés** (`prixHistorique`, 40 entrées maximum) : chaque mise en vente, relance, modification de prix ou changement dans la fiche est enregistré (date, prix, motif). L'ancien prix est mémorisé à sa date de mise en vente lors de la première relance. Affiché dans la fiche de la carte, conservé dans la sauvegarde .json (revalidé à l'import), absent des fichiers Excel et CSV.
+- **Modifier le prix** : bouton dans chaque annonce de l'onglet Alertes. Fenêtre avec le coût d'achat par carte et la marge avant frais ; confirmation si le prix passe sous le coût ; la date de relance est remise à aujourd'hui.
+- **Relance -10 %** : affiche l'ancien prix, l'enregistre dans l'historique, prévient si le nouveau prix passe sous le coût d'achat, et refuse une annonce réservée.
+- **Annonce réservée** (`reserveDepuis`) : simple repère sur une ligne « En vente », sans nouveau statut. Boutons « Réserver » / « Annuler la réservation » dans l'onglet Alertes et champ « Annonce réservée depuis » dans la fiche. Une annonce réservée est au niveau « OK » (plus d'alerte de relance) avec le badge « Réservée · Nj ». La réservation disparaît dès que l'annonce n'est plus « En vente » (statut, sélection multiple, fiche, vente) et n'est pas copiée par « Dupliquer ».
+- **« À vérifier »** en haut de l'onglet Alertes (masqué quand tout va bien, 15 lignes affichées) : annonce sans prix affiché, sans plateforme ou sans photo ; prix affiché inférieur au coût d'achat ; réservation de plus de 3 jours ; même carte, même état, à des prix différents ; vente enregistrée sans prix ou sans date. Chaque ligne a un bouton « Ouvrir » vers la fiche.
+- **Annonces croisées** : dans la fenêtre d'annonce, « Aussi publiée sur » (Vinted, Cardmarket, eBay, Leboncoin, Main propre). À la vente complète d'une ligne (vente rapide ou multi-cartes), une fenêtre « Retire les autres annonces » liste les plateformes concernées, sauf celle de la vente. Pas de rappel pour une vente partielle. « aussi sur … » apparaît dans l'onglet Alertes.
+- **Annonce liée à la vente** : dans l'historique des ventes, chaque ligne indique « mise en vente le … · vendue en N jours » et « affiché X → vendu Y / carte » quand les données existent.
+
+**Corrigé**
+- La relance ne faisait que remplacer le prix, sans trace ni avertissement sous le coût d'achat.
+- Repasser une annonce réservée à un autre statut par la fiche n'effaçait pas la réservation (détecté par les tests avant livraison).
+
+**Sécurité**
+- Nouvelles actions d'écriture (`toggleReserve`, `priceEditApply`, `toggleAlso`) bloquées en mode démonstration. Tous les textes affichés (noms, plateformes, messages) sont échappés. Sauvegarde .json : historique, dates de réservation et plateformes revalidés (types, dates, motifs et plateformes autorisés seulement, 40 entrées maximum).
+
+**Inchangé** : design, connexion Supabase, synchronisation, service worker, calculs financiers, import et export Excel et CSV. L'annonce de lot est reportée à un lot à part.
+
+## 0.5.3 — 15/12/2026 · Lot 6 : exemplaires et sortie d'emplacement
+
+**Étude (option retenue : A)** : une ligne reste un groupe d'exemplaires identiques (carte, état, statut, emplacement, coût). Aucune migration, compatible avec les ventes, les finances, l'import/export, la synchro et le hors-ligne. Écartées : une ligne par exemplaire partout (≈ 540 octets par ligne, stockage local limité à environ 5 Mo) et une table d'exemplaires dans Supabase (migration SQL, règles d'accès, synchro).
+
+**Ajouté**
+- **Séparer des exemplaires** : bouton (icône « calques ») sur les lignes de plusieurs cartes non vendues, à côté de « Dupliquer ». On choisit le nombre d'exemplaires à détacher (1 à quantité − 1) ; la nouvelle ligne reprend tous les champs (photos copiées) et sa fiche s'ouvre pour modifier état, coût, statut ou emplacement.
+- **Tout éclater** : une ligne de N cartes devient N lignes d'une carte (confirmation, 200 cartes maximum).
+- **Regrouper** (sélection multiple) : aperçu « N lignes → M lignes » et recollage des lignes identiques (même carte, état, statut, emplacement, coût d'achat, prix affiché et plateforme, sans perte de photo ni de note). Les lignes qui restent séparées sont listées avec la raison (« état différent », « coût d'achat différent », « ligne vendue »…).
+- **Autres exemplaires de cette carte** : dans la fiche d'une carte, liste des autres lignes de la même carte (quantité, état, coût d'achat, statut, prix de vente) ; toucher une ligne l'ouvre, avec confirmation si la fiche en cours a des modifications non enregistrées.
+- **Sortie d'emplacement à la vente** : une carte vendue (vente rapide, vente multi-cartes ou statut « Vendu » dans le formulaire) sort de son emplacement ; l'ancien emplacement est conservé (`ancienEmplacement`). Le reste d'une ligne partiellement vendue garde son emplacement. L'historique indique « sortie de … » et annuler la vente remet chaque carte à sa place (avant le recollage avec le stock identique).
+- Export xlsx et csv : la colonne « Emplacement » d'une vente contient l'emplacement d'origine ; à l'import, une ligne vendue le remet dans `ancienEmplacement`. La sauvegarde .json conserve les deux champs.
+
+**Corrigé**
+- Un emplacement n'est plus proposé (listes) ni compté (message de suppression d'un emplacement) à cause de cartes déjà vendues ; supprimer un emplacement nettoie aussi la mémoire des ventes qui y étaient rangées.
+- Enregistrer la fiche d'une carte vendue ne lui réattribue plus l'emplacement par défaut « Classeur ».
+- L'avertissement « ligne identique » d'un fichier importé tient maintenant compte du coût d'achat.
+
+**Inchangé** : design, connexion Supabase, synchronisation, service worker, calculs financiers. Les ventes enregistrées avant cette version gardent leur emplacement dans les données (elles sont déjà exclues du rangement).
+
 ## 0.5.2 — 15/12/2026 · Lot 5 : ventes de plusieurs cartes
 
 **Ajouté**
