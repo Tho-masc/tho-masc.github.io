@@ -601,13 +601,14 @@
             <div id="invStatusPills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
 
             <!-- Search & Sort -->
-            <div class="flex items-center gap-2">
-              <button id="selToggle" onclick="selToggleMode()" class="tap-btn shrink-0 px-3 py-2 rounded-xl text-xs font-bold border border-slate-200 dark:border-obs-border">Sélectionner</button>
-              <div class="relative flex-1 md:w-72">
+            <div class="flex flex-wrap md:flex-nowrap items-center gap-2">
+              <button id="selToggle" onclick="selToggleMode()" class="tap-btn order-2 md:order-none shrink-0 px-3 py-2 rounded-xl text-xs font-bold border border-slate-200 dark:border-obs-border">Sélectionner</button>
+              <button id="invFiltersToggle" onclick="invToggleFilters()" aria-expanded="false" aria-controls="invFiltersPanel" class="tap-btn order-2 md:hidden shrink-0 px-3 py-2 rounded-xl text-xs font-bold border border-slate-200 dark:border-obs-border">Filtres<span id="invFilterBadge" class="hidden ml-1.5 px-1.5 py-0.5 rounded-full bg-obs-orange text-white text-[10px] font-extrabold">0</span></button>
+              <div class="relative order-1 w-full md:order-none md:w-72 md:flex-1">
                 <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"><use href="#ic-search"/></svg>
                 <input type="search" id="invSearchInput" oninput="renderInventory()" placeholder="Nom, n°, set, note..." class="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border focus:outline-none focus:border-obs-orange" />
               </div>
-              <select id="invSortSelect" onchange="renderInventory()" aria-label="Trier" class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border focus:outline-none">
+              <select id="invSortSelect" onchange="renderInventory()" aria-label="Trier" class="order-3 md:order-none min-w-0 flex-1 md:flex-none px-3 py-2 rounded-xl text-xs font-semibold bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border focus:outline-none">
                 <option value="default">Ordre</option>
                 <option value="est_desc">Cote ↓</option>
                 <option value="est_asc">Cote ↑</option>
@@ -622,48 +623,48 @@
           </div>
 
           <!-- Secondary Filters -->
-          <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 dark:border-obs-border">
-            <select id="invFilterLicence" onchange="renderInventory()" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border focus:outline-none">
+          <div id="invFiltersPanel" class="hidden grid grid-cols-2 md:flex md:flex-wrap md:items-center gap-2 pt-2 border-t border-slate-100 dark:border-obs-border">
+            <select id="invFilterLicence" onchange="renderInventory()" class="w-full min-w-0 md:w-auto px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border focus:outline-none">
               <option value="">Toutes licences</option>
             </select>
-            <select id="invFilterSet" onchange="renderInventory()" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border focus:outline-none max-w-[180px]">
+            <select id="invFilterSet" onchange="renderInventory()" class="w-full min-w-0 md:w-auto px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border focus:outline-none md:max-w-[180px]">
               <option value="">Toutes extensions</option>
             </select>
-            <select id="invFilterLocation" onchange="renderInventory()" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border focus:outline-none">
+            <select id="invFilterLocation" onchange="renderInventory()" class="w-full min-w-0 md:w-auto px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border focus:outline-none">
               <option value="">Tous emplacements</option>
             </select>
-            <select id="invFilterPlatform" onchange="renderInventory()" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border focus:outline-none">
+            <select id="invFilterPlatform" onchange="renderInventory()" class="w-full min-w-0 md:w-auto px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border focus:outline-none">
               <option value="">Toutes plateformes</option>
             </select>
-            <select id="invFilterCondition" onchange="renderInventory()" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border focus:outline-none">
+            <select id="invFilterCondition" onchange="renderInventory()" class="w-full min-w-0 md:w-auto px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border focus:outline-none">
               <option value="">Tous états</option>
             </select>
-        <select id="invFilterLangue" onchange="renderInventory()" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border focus:outline-none">
+        <select id="invFilterLangue" onchange="renderInventory()" class="w-full min-w-0 md:w-auto px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border focus:outline-none">
           <option value="">Toutes langues</option>
         </select>
-        <select id="invFilterRarete" onchange="renderInventory()" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border focus:outline-none">
+        <select id="invFilterRarete" onchange="renderInventory()" class="w-full min-w-0 md:w-auto px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border focus:outline-none">
           <option value="">Toutes raretés</option>
         </select>
-            <select id="invFilterAlert" onchange="renderInventory()" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border focus:outline-none">
+            <select id="invFilterAlert" onchange="renderInventory()" class="w-full min-w-0 md:w-auto px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border focus:outline-none">
               <option value="">Toutes alertes</option>
               <option value="RELANCER">⚠️ À relancer / Urgent</option>
               <option value="URGENT">🚨 Urgent uniquement</option>
             </select>
-            <select id="invViewSelect" onchange="invViewAction(this.value)" aria-label="Mes vues" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border focus:outline-none">
+            <select id="invViewSelect" onchange="invViewAction(this.value)" aria-label="Mes vues" class="w-full min-w-0 md:w-auto col-span-2 md:col-span-1 px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border focus:outline-none">
           <option value="">Mes vues…</option>
         </select>
-        <button id="invResetBtn" onclick="resetInventoryFilters()" class="hidden ml-auto px-3 py-1.5 rounded-xl text-xs font-bold text-obs-orange bg-obs-orange/10">
+        <button id="invResetBtn" onclick="resetInventoryFilters()" class="hidden col-span-2 md:col-span-1 ml-auto px-3 py-1.5 rounded-xl text-xs font-bold text-obs-orange bg-obs-orange/10">
               Réinitialiser
             </button>
           </div>
         </div>
 
         <!-- Totals Strip -->
-        <div class="flex items-center justify-between px-1 text-xs text-slate-500 dark:text-slate-400">
-          <span id="invCountLabel">0 cartes</span>
-          <div class="flex items-center gap-3 font-mono">
-            <span>Estimé : <strong id="invEstSum" class="text-slate-900 dark:text-white">0,00 €</strong></span>
-            <span>Affiché : <strong id="invListedSum" class="text-obs-orange">0,00 €</strong></span>
+        <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1 text-xs text-slate-500 dark:text-slate-400">
+          <span id="invCountLabel" class="whitespace-nowrap">0 cartes</span>
+          <div class="flex flex-wrap items-center gap-x-3 font-mono">
+            <span class="whitespace-nowrap">Estimé : <strong id="invEstSum" class="text-slate-900 dark:text-white">0,00 €</strong></span>
+            <span class="whitespace-nowrap">Affiché : <strong id="invListedSum" class="text-obs-orange">0,00 €</strong></span>
           </div>
         </div>
 
@@ -2190,7 +2191,7 @@
     // 6. GLOBAL REFRESH
     // -----------------------------------------------------------------------
     // ===== Sélection multiple, emplacements, webcam =====
-    const INV = { selMode: false, sel: new Set(), visible: [] };
+    const INV = { selMode: false, sel: new Set(), visible: [], filtersOpen: false };
     function selBox(c) {
       const on = INV.sel.has(c.id);
       return `<span class="shrink-0 w-6 h-6 mt-1 rounded-full flex items-center justify-center text-xs font-bold border-2 ${on ? 'bg-sky-500 border-sky-500 text-white' : 'border-slate-300 dark:border-obs-border text-transparent'}">✓</span>`;
@@ -2551,7 +2552,7 @@
     }
 
     // ===== Pied de page, version et textes légaux =====
-    const APP_VERSION = '0.5.5';
+    const APP_VERSION = '0.5.6';
     const APP_BUILD = '2026-12-14';
     // ⚠ À COMPLÉTER avec tes informations réelles (elles s'affichent dans les mentions légales).
     const SITE_INFO = {
@@ -2642,6 +2643,14 @@
 
     // Notes de version : une entrée par version, la plus récente en premier (à tenir à jour avec CHANGELOG.md).
     const PATCH_NOTES = [
+      { v: '0.5.6', d: '2026-12-19', titre: 'Inventaire plus lisible sur téléphone', sections: [
+        { t: 'Amélioré', i: [
+          "Sur téléphone, la recherche occupe toute la largeur au lieu d'être réduite à une icône.",
+          "Les filtres se replient derrière un bouton « Filtres » qui indique combien de filtres sont actifs. Ouverts, ils s'affichent sur deux colonnes.",
+          "Le menu de tri ne dépasse plus de l'écran, et les montants de la ligne de totaux ne sont plus coupés en deux.",
+          "Sur ordinateur et tablette, rien ne change."
+        ] }
+      ] },
       { v: '0.5.5', d: '2026-12-19', titre: 'Recherche, filtres et vues', sections: [
         { t: 'Nouveautés', i: [
           "Recherche plus tolérante : les accents et les majuscules sont ignorés, tu peux taper plusieurs mots dans n'importe quel ordre, et la recherche regarde aussi la langue, l'état, l'édition, la plateforme et le statut.",
@@ -3750,6 +3759,19 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
       showToast('Vue supprimée');
     }
 
+    // Téléphone : le panneau de filtres se replie, le bouton « Filtres » indique combien de filtres sont actifs
+    const INV_PANEL_IDS = ['invFilterLicence', 'invFilterSet', 'invFilterLocation', 'invFilterPlatform', 'invFilterCondition', 'invFilterLangue', 'invFilterRarete', 'invFilterAlert'];
+    function invApplyFiltersPanel() {
+      const p = document.getElementById('invFiltersPanel'), b = document.getElementById('invFiltersToggle'); if (!p) return;
+      p.classList.toggle('hidden', !INV.filtersOpen);
+      if (b) { b.setAttribute('aria-expanded', INV.filtersOpen ? 'true' : 'false'); b.classList.toggle('bg-obs-orange/10', INV.filtersOpen); b.classList.toggle('text-obs-orange', INV.filtersOpen); }
+    }
+    function invToggleFilters() { INV.filtersOpen = !INV.filtersOpen; invApplyFiltersPanel(); }
+    function invUpdateFilterBadge() {
+      const n = INV_PANEL_IDS.filter(id => { const e = document.getElementById(id); return e && e.value; }).length, b = document.getElementById('invFilterBadge');
+      if (b) { b.textContent = n; b.classList.toggle('hidden', n === 0); }
+    }
+
     function resetInventoryFilters() {
       invStatusFilter = 'ALL';
       document.getElementById('invSearchInput').value = '';
@@ -3795,6 +3817,7 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
       const sortBy = document.getElementById('invSortSelect').value;
       if (sortBy !== (prefs.invSort || 'default')) { prefs.invSort = sortBy; prefsSave(); }
 
+      invUpdateFilterBadge();
       const hasFilter = invStatusFilter !== 'ALL' || terms.length > 0 || Boolean(lic) || Boolean(setF) || Boolean(loc) || Boolean(plat) || Boolean(cond) || Boolean(langF) || Boolean(rarF) || Boolean(alertF);
       document.getElementById('invResetBtn').classList.toggle('hidden', !hasFilter);
 

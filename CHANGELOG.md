@@ -2,6 +2,16 @@
 
 Chaque version est listée avec ce qui a été ajouté, corrigé ou modifié. Le design n'est jamais modifié sans validation.
 
+## 0.5.6 — 19/12/2026 · Inventaire plus lisible sur téléphone
+
+**Amélioré (téléphone uniquement, moins de 768 px de large)**
+- La **recherche** occupe toute la largeur sur la première ligne. Avant, elle était écrasée entre « Sélectionner » et le tri jusqu'à ne plus montrer que son icône.
+- La deuxième ligne regroupe « Sélectionner », un bouton **« Filtres »** et le **tri**. Le tri est maintenant contenu dans l'écran (il dépassait du cadre).
+- Les **filtres** sont repliés derrière le bouton « Filtres », qui affiche une pastille avec le nombre de filtres actifs (licence, extension, emplacement, plateforme, état, langue, rareté, alerte). Ouverts, ils s'affichent sur **deux colonnes** ; « Mes vues » et « Réinitialiser » prennent toute la largeur. La recherche et les pastilles de statut restent toujours visibles et ne sont pas comptées dans la pastille.
+- La ligne des **totaux** ne coupe plus un montant en deux (« 100,00 » / « € ») : chaque bloc passe à la ligne entier.
+
+**Inchangé** : ordinateur et tablette (768 px et plus), couleurs, polices, tailles de champs (16 px sur téléphone, pour éviter le zoom automatique de Safari), logique de recherche et de filtrage, données, import et export, synchronisation, service worker.
+
 ## 0.5.5 — 19/12/2026 · Lot 8 : recherche, filtres et vues
 
 **Ajouté**
