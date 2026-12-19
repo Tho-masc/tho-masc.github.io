@@ -613,6 +613,10 @@
                 <option value="est_asc">Cote ↑</option>
                 <option value="name_asc">Nom A-Z</option>
                 <option value="days_desc">Ancienneté ↓</option>
+          <option value="set_num">Extension puis n°</option>
+          <option value="achat_desc">Prix d'achat ↓</option>
+          <option value="qte_desc">Quantité ↓</option>
+          <option value="vente_desc">Vendu récemment</option>
               </select>
             </div>
           </div>
@@ -634,12 +638,21 @@
             <select id="invFilterCondition" onchange="renderInventory()" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border focus:outline-none">
               <option value="">Tous états</option>
             </select>
+        <select id="invFilterLangue" onchange="renderInventory()" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border focus:outline-none">
+          <option value="">Toutes langues</option>
+        </select>
+        <select id="invFilterRarete" onchange="renderInventory()" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border focus:outline-none">
+          <option value="">Toutes raretés</option>
+        </select>
             <select id="invFilterAlert" onchange="renderInventory()" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border focus:outline-none">
               <option value="">Toutes alertes</option>
               <option value="RELANCER">⚠️ À relancer / Urgent</option>
               <option value="URGENT">🚨 Urgent uniquement</option>
             </select>
-            <button id="invResetBtn" onclick="resetInventoryFilters()" class="hidden ml-auto px-3 py-1.5 rounded-xl text-xs font-bold text-obs-orange bg-obs-orange/10">
+            <select id="invViewSelect" onchange="invViewAction(this.value)" aria-label="Mes vues" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border focus:outline-none">
+          <option value="">Mes vues…</option>
+        </select>
+        <button id="invResetBtn" onclick="resetInventoryFilters()" class="hidden ml-auto px-3 py-1.5 rounded-xl text-xs font-bold text-obs-orange bg-obs-orange/10">
               Réinitialiser
             </button>
           </div>
@@ -2538,7 +2551,7 @@
     }
 
     // ===== Pied de page, version et textes légaux =====
-    const APP_VERSION = '0.5.4';
+    const APP_VERSION = '0.5.5';
     const APP_BUILD = '2026-12-14';
     // ⚠ À COMPLÉTER avec tes informations réelles (elles s'affichent dans les mentions légales).
     const SITE_INFO = {
@@ -2629,6 +2642,15 @@
 
     // Notes de version : une entrée par version, la plus récente en premier (à tenir à jour avec CHANGELOG.md).
     const PATCH_NOTES = [
+      { v: '0.5.5', d: '2026-12-19', titre: 'Recherche, filtres et vues', sections: [
+        { t: 'Nouveautés', i: [
+          "Recherche plus tolérante : les accents et les majuscules sont ignorés, tu peux taper plusieurs mots dans n'importe quel ordre, et la recherche regarde aussi la langue, l'état, l'édition, la plateforme et le statut.",
+          "Deux filtres en plus, Langue et Rareté, et « Non rangé » dans la liste des emplacements.",
+          "Quatre tris en plus : Extension puis n° (ordre naturel, 2/102 avant 10/102), Prix d'achat, Quantité et Vendu récemment.",
+          "Le tri choisi est mémorisé d'une ouverture à l'autre.",
+          "« Mes vues » : enregistre une combinaison de filtres, de recherche et de tri sous un nom, retrouve-la d'un toucher et supprime-la quand tu veux. Les vues restent sur l'appareil."
+        ] }
+      ] },
       { v: '0.5.4', d: '2026-12-16', titre: 'Annonces : prix, réservation et contrôles', sections: [
         { t: 'Nouveautés', i: [
           "Historique des prix affichés : chaque relance ou modification est enregistrée et visible dans la fiche de la carte.",
@@ -3647,19 +3669,22 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
       const etats = uniq([...DEFAULT_OPTIONS.etats, ...cards.map(c => c.etat)]);
       const locs = getAllLocations();
 
-      const fillSelect = (id, items, label) => {
+      const fillSelect = (id, items, label, extra = []) => {
         const el = document.getElementById(id);
         if (!el) return;
         const prev = el.value;
-        el.innerHTML = `<option value="">${esc2(label)}</option>` + items.map(i => `<option value="${esc2(i)}">${esc2(i)}</option>`).join('');
-        if (items.includes(prev)) el.value = prev;
+        el.innerHTML = `<option value="">${esc2(label)}</option>` + extra.map(([v, l]) => `<option value="${esc2(v)}">${esc2(l)}</option>`).join('') + items.map(i => `<option value="${esc2(i)}">${esc2(i)}</option>`).join('');
+        if (items.includes(prev) || extra.some(e => e[0] === prev)) el.value = prev;
       };
 
       fillSelect('invFilterLicence', lics, 'Toutes licences');
       fillSelect('invFilterSet', sets, 'Toutes extensions');
-      fillSelect('invFilterLocation', locs, 'Tous emplacements');
+      fillSelect('invFilterLocation', locs, 'Tous emplacements', [['__none', 'Non rangé']]);
       fillSelect('invFilterPlatform', plats, 'Toutes plateformes');
       fillSelect('invFilterCondition', etats, 'Tous états');
+      fillSelect('invFilterLangue', uniq(cards.map(c => c.langue)), 'Toutes langues');
+      fillSelect('invFilterRarete', uniq(cards.map(c => c.rarete)), 'Toutes raretés');
+      invRenderViewSelect();
 
       const fillDl = (id, items) => {
         document.getElementById(id).innerHTML = items.map(i => `<option value="${esc2(i)}">`).join('');
@@ -3671,6 +3696,60 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
       fillDl('dl_emplacements', locs);
     }
 
+
+    // ===== Recherche tolérante, tris et vues enregistrées =====
+    const invNorm = s => String(s === null || s === undefined ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    // les valeurs absentes passent toujours en fin de liste
+    const invMissingLast = (a, b, cmp) => { const ma = a === null || a === undefined || a === '' || (typeof a === 'number' && isNaN(a)), mb = b === null || b === undefined || b === '' || (typeof b === 'number' && isNaN(b)); return ma && mb ? 0 : ma ? 1 : mb ? -1 : cmp(a, b); };
+    const INV_FILTER_IDS = { q: 'invSearchInput', lic: 'invFilterLicence', set: 'invFilterSet', loc: 'invFilterLocation', plat: 'invFilterPlatform', cond: 'invFilterCondition', lang: 'invFilterLangue', rar: 'invFilterRarete', alert: 'invFilterAlert', sort: 'invSortSelect' };
+    let invSortApplied = false;
+    function prefsSave() { if (!SB.s) return; try { localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(prefs)); } catch (e) {} }   // mode démo : rien n'est enregistré
+    const invViewsList = () => (Array.isArray(prefs.invViews) ? prefs.invViews.filter(x => x && typeof x === 'object' && typeof x.name === 'string') : []);
+    function invRenderViewSelect() {
+      const el = document.getElementById('invViewSelect'); if (!el) return;
+      const v = invViewsList();
+      el.innerHTML = '<option value="">Mes vues…</option>' + v.map((x, i) => '<option value="v' + i + '">' + esc2(x.name) + '</option>').join('') + '<option value="__save">＋ Enregistrer la vue actuelle…</option>' + (v.length ? '<option value="__del">Gérer les vues…</option>' : '');
+      el.value = '';
+    }
+    function invCurrentView() { const o = { statut: invStatusFilter }; for (const k in INV_FILTER_IDS) o[k] = document.getElementById(INV_FILTER_IDS[k]).value; return o; }
+    function invViewAction(v) {
+      if (v === '__save') invViewSave(); else if (v === '__del') invViewManage(); else if (/^v\d+$/.test(v)) invViewApply(parseInt(v.slice(1)));
+      const el = document.getElementById('invViewSelect'); if (el) el.value = '';
+    }
+    function invViewSave() {
+      const name = (prompt('Nom de la vue (par exemple « Pokémon à relancer ») :') || '').trim().slice(0, 40);
+      if (!name) return;
+      const views = invViewsList().slice(), idx = views.findIndex(x => invNorm(x.name) === invNorm(name));
+      if (idx === -1 && views.length >= 20) { showToast('20 vues maximum : supprime-en une d\'abord', 'bg-amber-400'); return; }
+      if (idx !== -1 && !confirm('Remplacer la vue « ' + views[idx].name + ' » ?')) return;
+      const view = { name, ...invCurrentView() };
+      if (idx === -1) views.push(view); else views[idx] = view;
+      prefs.invViews = views; prefsSave(); invRenderViewSelect();
+      showToast('Vue « ' + name + ' » enregistrée');
+    }
+    function invViewApply(i) {
+      const v = invViewsList()[i]; if (!v) return;
+      invStatusFilter = ['ALL', 'À trier', 'En stock', 'En vente', 'Vendu'].includes(v.statut) ? v.statut : 'ALL';
+      let missing = 0;
+      for (const k in INV_FILTER_IDS) {
+        const e = document.getElementById(INV_FILTER_IDS[k]), want = typeof v[k] === 'string' ? v[k] : '';
+        e.value = want; if (want && k !== 'q' && e.value !== want) missing++;
+      }
+      renderInventory();
+      showToast('Vue « ' + v.name + ' » appliquée' + (missing ? ' · ' + missing + ' critère' + (missing > 1 ? 's' : '') + ' introuvable' + (missing > 1 ? 's' : '') : ''), missing ? 'bg-amber-400' : undefined);
+    }
+    function invViewManage() {
+      uiModal('viewsModal', 'Mes vues', '');
+      $s('viewsModalBody').innerHTML = invViewsList().map((x, i) => '<div class="flex items-center justify-between gap-3 py-1"><span class="text-sm font-semibold truncate">' + esc2(x.name) + '</span><button onclick="invViewDelete(' + i + ')" class="tap-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold text-rose-500 border border-rose-500/40">Supprimer</button></div>').join('') || '<p class="text-sm text-slate-500">Aucune vue enregistrée.</p>';
+    }
+    function invViewDelete(i) {
+      const v = invViewsList().slice(); if (!v[i]) return;
+      if (!confirm('Supprimer la vue « ' + v[i].name + ' » ?')) return;
+      v.splice(i, 1); prefs.invViews = v; prefsSave(); invRenderViewSelect();
+      if (v.length) invViewManage(); else { const m = $s('viewsModal'); if (m) m.remove(); }
+      showToast('Vue supprimée');
+    }
+
     function resetInventoryFilters() {
       invStatusFilter = 'ALL';
       document.getElementById('invSearchInput').value = '';
@@ -3679,6 +3758,8 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
       document.getElementById('invFilterLocation').value = '';
       document.getElementById('invFilterPlatform').value = '';
       document.getElementById('invFilterCondition').value = '';
+      document.getElementById('invFilterLangue').value = '';
+      document.getElementById('invFilterRarete').value = '';
       document.getElementById('invFilterAlert').value = '';
       renderInventory();
     }
@@ -3697,33 +3778,44 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
         `;
       }).join('');
 
-      const q = document.getElementById('invSearchInput').value.toLowerCase().trim();
+      const terms = invNorm(document.getElementById('invSearchInput').value).split(/\s+/).filter(Boolean);
       const lic = document.getElementById('invFilterLicence').value;
       const setF = document.getElementById('invFilterSet').value;
       const loc = document.getElementById('invFilterLocation').value;
       const plat = document.getElementById('invFilterPlatform').value;
       const cond = document.getElementById('invFilterCondition').value;
+      const langF = document.getElementById('invFilterLangue').value;
+      const rarF = document.getElementById('invFilterRarete').value;
       const alertF = document.getElementById('invFilterAlert').value;
+      if (!invSortApplied) {   // tri mémorisé d'une ouverture à l'autre
+        invSortApplied = true;
+        const sv = prefs.invSort, ss = document.getElementById('invSortSelect');
+        if (sv && [...ss.options].some(o => o.value === sv)) ss.value = sv;
+      }
       const sortBy = document.getElementById('invSortSelect').value;
+      if (sortBy !== (prefs.invSort || 'default')) { prefs.invSort = sortBy; prefsSave(); }
 
-      const hasFilter = invStatusFilter !== 'ALL' || Boolean(q) || Boolean(lic) || Boolean(setF) || Boolean(loc) || Boolean(plat) || Boolean(cond) || Boolean(alertF);
+      const hasFilter = invStatusFilter !== 'ALL' || terms.length > 0 || Boolean(lic) || Boolean(setF) || Boolean(loc) || Boolean(plat) || Boolean(cond) || Boolean(langF) || Boolean(rarF) || Boolean(alertF);
       document.getElementById('invResetBtn').classList.toggle('hidden', !hasFilter);
 
       let filtered = cards.filter(c => {
         if (invStatusFilter !== 'ALL' && c.statut !== invStatusFilter) return false;
         if (lic && c.licence !== lic) return false;
         if (setF && c.set !== setF) return false;
-        if (loc && c.emplacement !== loc) return false;
+        if (loc === '__none') { if (c.emplacement || c.statut === 'Vendu') return false; }   // « Non rangé » : les cartes vendues n'ont plus d'emplacement
+        else if (loc && c.emplacement !== loc) return false;
         if (plat && c.plateforme !== plat) return false;
         if (cond && c.etat !== cond) return false;
+        if (langF && c.langue !== langF) return false;
+        if (rarF && c.rarete !== rarF) return false;
         if (alertF) {
           const al = getAlertLevel(c);
           if (alertF === 'RELANCER' && al !== 'À relancer' && al !== 'Urgent') return false;
           if (alertF === 'URGENT' && al !== 'Urgent') return false;
         }
-        if (q) {
-          const hay = `${c.nom} ${c.numero} ${c.set} ${c.licence} ${c.rarete} ${c.emplacement} ${c.notes}`.toLowerCase();
-          if (!hay.includes(q)) return false;
+        if (terms.length) {
+          const hay = invNorm([c.nom, c.numero, c.set, c.licence, c.rarete, c.edition, c.langue, c.etat, c.plateforme, c.statut, c.emplacement, c.ancienEmplacement, c.notes].join(' '));
+          if (!terms.every(w => hay.includes(w))) return false;
         }
         return true;
       });
@@ -3733,6 +3825,10 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
         if (sortBy === 'est_asc') return (parseFloat(a.prixEstime) || 0) - (parseFloat(b.prixEstime) || 0);
         if (sortBy === 'name_asc') return (a.nom || '').localeCompare(b.nom || '');
         if (sortBy === 'days_desc') return (getDaysListed(b) ?? -1) - (getDaysListed(a) ?? -1);
+        if (sortBy === 'set_num') return invMissingLast(a.set, b.set, (x, y) => String(x).localeCompare(String(y), 'fr', { sensitivity: 'base' })) || invMissingLast(a.numero, b.numero, (x, y) => String(x).localeCompare(String(y), 'fr', { numeric: true, sensitivity: 'base' })) || (a.nom || '').localeCompare(b.nom || '', 'fr', { sensitivity: 'base' });
+        if (sortBy === 'achat_desc') return invMissingLast(finHas(a.prixAchat) ? parseFloat(a.prixAchat) : null, finHas(b.prixAchat) ? parseFloat(b.prixAchat) : null, (x, y) => y - x);
+        if (sortBy === 'qte_desc') return (parseInt(b.qte) || 1) - (parseInt(a.qte) || 1);
+        if (sortBy === 'vente_desc') return invMissingLast(a.statut === 'Vendu' ? a.dateVente : '', b.statut === 'Vendu' ? b.dateVente : '', (x, y) => String(y).localeCompare(String(x)));
         return 0;
       });
 

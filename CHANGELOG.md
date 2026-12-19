@@ -2,6 +2,18 @@
 
 Chaque version est listée avec ce qui a été ajouté, corrigé ou modifié. Le design n'est jamais modifié sans validation.
 
+## 0.5.5 — 19/12/2026 · Lot 8 : recherche, filtres et vues
+
+**Ajouté**
+- **Recherche tolérante** : accents et majuscules ignorés (« etoile » trouve « Étoile »), plusieurs mots dans n'importe quel ordre (tous doivent apparaître), « 143/147 » inchangé. Elle cherche maintenant dans le nom, le n°, l'extension, la licence, la rareté, l'édition, la langue, l'état, la plateforme, le statut, l'emplacement, l'emplacement d'origine des cartes vendues et les notes.
+- **Filtres Langue et Rareté** (listes construites à partir de l'inventaire), combinables avec les autres et pris en compte par « Réinitialiser ».
+- **« Non rangé »** dans la liste des emplacements : cartes sans emplacement, hors cartes vendues (elles ont quitté leur emplacement).
+- **Quatre tris** : « Extension puis n° » (ordre naturel : 2/102 avant 10/102), « Prix d'achat ↓ », « Quantité ↓ » et « Vendu récemment ». Les cartes sans la donnée passent toujours en fin de liste ; les tris existants sont inchangés.
+- **Tri mémorisé** d'une ouverture à l'autre (préférence `invSort`, valeur inconnue ignorée). Les filtres ne sont volontairement pas restaurés automatiquement.
+- **« Mes vues »** : enregistrer la combinaison actuelle (statut, recherche, licence, extension, emplacement, plateforme, état, langue, rareté, alerte, tri) sous un nom, l'appliquer en un toucher, la remplacer (confirmation) ou la supprimer (fenêtre « Gérer les vues »). 20 vues au maximum, 40 caractères par nom. Un critère qui n'existe plus est signalé à l'application. Les vues sont stockées dans les préférences de l'appareil (`invViews`), comme les seuils d'alerte et les emplacements personnalisés : elles ne se synchronisent pas entre appareils et rien n'est enregistré en mode démonstration.
+
+**Inchangé** : données, import et export, finances, ventes, annonces, design, connexion Supabase, synchronisation, service worker.
+
 ## 0.5.4 — 16/12/2026 · Lot 7 : annonces
 
 **Ajouté**
