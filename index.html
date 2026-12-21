@@ -402,6 +402,18 @@
         </div>
 
         <!-- 4 ESSENTIAL KPI CARDS -->
+        <div id="dashTodo" class="rounded-2xl bg-white dark:bg-obs-card border border-slate-200/80 dark:border-obs-border p-4 sm:p-5 shadow-sm"></div>
+
+        <div class="flex items-center justify-end gap-2 -mb-1">
+          <label for="dashPeriodSelect" class="text-xs text-slate-500">Ventes :</label>
+          <select id="dashPeriodSelect" onchange="dashSetPeriod(this.value)" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border focus:outline-none">
+            <option value="all">Tout</option>
+            <option value="month">Ce mois</option>
+            <option value="3m">3 derniers mois</option>
+            <option value="year">Cette année</option>
+          </select>
+        </div>
+
         <div id="kpiGrid" class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <!-- KPI 1: À trier -->
           <div onclick="switchTab('sort')" class="tap-btn cursor-pointer rounded-2xl bg-white dark:bg-obs-card border border-slate-200/80 dark:border-obs-border p-4 sm:p-5 shadow-sm flex flex-col justify-between hover:border-obs-orange/50">
@@ -515,6 +527,7 @@
             </div>
 
             <div id="dashMonthChart" class="h-28 flex items-end gap-2 pt-4 px-2 rounded-xl bg-slate-50 dark:bg-obs-elevated/40"></div>
+            <p id="dashMonthNote" class="text-[11px] text-slate-400 mt-2"></p>
           </div>
         </div>
 
@@ -524,6 +537,7 @@
             <h3 class="text-sm sm:text-base font-bold mb-1">Progression par Extension / Set</h3>
             <p class="text-xs text-slate-500 dark:text-slate-400 mb-3">Stock estimé et taux de vente par série</p>
             <div id="dashSetsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+          <button id="dashSetsMore" onclick="dashToggleSets()" class="hidden tap-btn w-full mt-3 py-2.5 rounded-xl text-xs font-bold border border-slate-200 dark:border-obs-border"></button>
           </div>
 
           <div class="lg:col-span-4 rounded-2xl bg-white dark:bg-obs-card border border-slate-200/80 dark:border-obs-border p-4 sm:p-5 shadow-sm">
@@ -1105,6 +1119,10 @@
               <input type="number" step="any" min="0" inputmode="decimal" id="f_fraisPort" placeholder="0.00" class="w-full px-3.5 py-2.5 rounded-xl font-mono bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border" />
             </div>
             <div>
+              <label class="block text-xs font-medium text-slate-500 mb-1">Acheté le</label>
+              <input type="date" id="f_dateAchat" class="w-full px-3 py-2.5 rounded-xl font-mono bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border" />
+            </div>
+            <div>
               <label class="block text-xs font-medium text-slate-500 mb-1">Prix d'achat (€ / carte)</label>
               <input type="number" step="any" min="0" inputmode="decimal" id="f_prixAchat" placeholder="0.00" class="w-full px-3.5 py-2.5 rounded-xl font-mono bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border" />
             </div>
@@ -1469,17 +1487,18 @@
       };
     }
     function finTotals(list) {
-      const t = { achats: 0, fraisAchat: 0, fraisVente: 0, annexes: 0, stock: 0, ca: 0, net: 0, benefice: 0, plusValue: 0,
+      const t = { achats: 0, fraisAchat: 0, fraisVente: 0, annexes: 0, stock: 0, listed: 0, soldEst: 0, ca: 0, net: 0, benefice: 0, plusValue: 0,
         ventesAvecCout: 0, ventesSansCout: 0, stockAvecCout: 0, stockSansCout: 0, coutStock: 0, coutVendu: 0, hasData: false };
       list.forEach(c => {
         const l = finLine(c);
         t.achats += l.achat; t.fraisAchat += l.fraisA;
         if (l.hasCost || l.fraisV > 0) t.hasData = true;
         if (l.sold) {
-          t.ca += l.rev; t.fraisVente += l.fraisV;
+          t.ca += l.rev; t.fraisVente += l.fraisV; t.soldEst += Math.round(lineTotalEstime(c) * 100);
           if (l.hasCost) { t.benefice += l.rev - l.fraisV - l.cost; t.ventesAvecCout += l.q; t.coutVendu += l.cost; } else t.ventesSansCout += l.q;
         } else {
           t.stock += Math.round(lineTotalEstime(c) * 100);
+          if (c.statut === 'En vente') t.listed += l.potential;
           if (l.hasCost) { t.plusValue += l.potential - l.cost; t.stockAvecCout += l.q; t.coutStock += l.cost; } else t.stockSansCout += l.q;
         }
       });
@@ -1494,29 +1513,36 @@
       return lines.map((c, i) => Math.round((total * ww[i] / sum) / (parseInt(c.qte) || 1) * 10000) / 10000);
     }
     function renderFinance() {
-      const T = finTotals(cards), E = n => formatEuro(n / 100), S = n => (n >= 0 ? '+' : '') + E(n), show = T.hasData;
+      const M = dashModel(), A = M.all, P = M.per, E = n => formatEuro(n / 100), S = n => (n >= 0 ? '+' : '') + E(n), show = A.hasData;
       const card = $s('kpiProfitCard'), grid = $s('kpiGrid'), sec = $s('dashProfitSection');
       if (card) card.classList.toggle('hidden', !show);
       if (grid) { grid.classList.toggle('lg:grid-cols-5', show); grid.classList.toggle('lg:grid-cols-4', !show); }
       if (sec) sec.classList.toggle('hidden', !show);
       if (!show) return;
+      const per = DASH.period !== 'all' ? ' · ' + DASH_LABELS[DASH.period] : '';
       const v = $s('kpiProfitVal');
-      if (v) { v.textContent = S(T.benefice); v.className = 'text-2xl sm:text-3xl font-extrabold font-mono mt-2 ' + (T.benefice >= 0 ? 'text-emerald-500' : 'text-rose-500'); }
+      if (v) { v.textContent = S(P.benefice); v.className = 'text-2xl sm:text-3xl font-extrabold font-mono mt-2 ' + (P.benefice >= 0 ? 'text-emerald-500' : 'text-rose-500'); }
       const sub = $s('kpiProfitSub');
-      if (sub) sub.textContent = T.ventesAvecCout + ' carte' + (T.ventesAvecCout > 1 ? 's' : '') + ' vendue' + (T.ventesAvecCout > 1 ? 's' : '') + ' avec prix d\'achat';
+      if (sub) sub.textContent = P.ventesAvecCout + ' carte' + (P.ventesAvecCout > 1 ? 's' : '') + ' vendue' + (P.ventesAvecCout > 1 ? 's' : '') + ' avec prix d\'achat' + per;
+      const head = t => '<p class="pt-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">' + t + '</p>';
       const row = (label, val, hint, cls) => '<div class="flex items-center justify-between gap-3 py-2"><div class="min-w-0"><p class="text-xs font-semibold">' + label + '</p>' + (hint ? '<p class="text-[11px] text-slate-400">' + hint + '</p>' : '') + '</div><span class="font-mono font-bold text-sm shrink-0 ' + (cls || '') + '">' + val + '</span></div>';
+      const sign = n => (n >= 0 ? 'text-emerald-500' : 'text-rose-500');
       const rows = $s('dashProfitRows');
       if (rows) rows.innerHTML =
-        row('Total des achats', E(T.achats), 'prix d\'achat × quantité, hors frais') +
-        row('Dépenses annexes', E(T.annexes), 'frais d\'achat ' + E(T.fraisAchat) + ' · frais de vente ' + E(T.fraisVente)) +
-        row('Valeur estimée du stock', E(T.stock), 'cartes non vendues, à la cote') +
-        row('Chiffre d\'affaires', E(T.ca), 'somme des prix vendus') +
-        row('Recettes nettes', E(T.net), 'chiffre d\'affaires − frais de vente') +
-        row('Bénéfice réalisé', S(T.benefice), 'recettes nettes − coût d\'achat des cartes vendues', T.benefice >= 0 ? 'text-emerald-500' : 'text-rose-500') +
-        row('Plus-value potentielle', S(T.plusValue), 'prix affiché (sinon cote) − coût d\'achat, sur le stock', T.plusValue >= 0 ? 'text-emerald-500' : 'text-rose-500');
-      const note = $s('dashProfitNote'), n1 = T.ventesSansCout, n2 = T.stockSansCout;
-      if (note) note.textContent = (n1 ? n1 + ' carte' + (n1 > 1 ? 's' : '') + ' vendue' + (n1 > 1 ? 's' : '') + ' sans prix d\'achat ne ' + (n1 > 1 ? 'sont' : 'est') + ' pas comptée' + (n1 > 1 ? 's' : '') + ' dans le bénéfice. ' : '') + (n2 ? n2 + ' carte' + (n2 > 1 ? 's' : '') + ' en stock sans prix d\'achat ne ' + (n2 > 1 ? 'sont' : 'est') + ' pas comptée' + (n2 > 1 ? 's' : '') + ' dans la plus-value.' : '');
+        head('Ventes · ' + DASH_LABELS[DASH.period]) +
+        row('Chiffre d\'affaires', E(P.ca), 'somme des prix vendus') +
+        row('Frais de vente', E(P.fraisVente), 'plateforme et port') +
+        row('Recettes nettes', E(P.net), 'chiffre d\'affaires − frais de vente') +
+        row('Bénéfice réalisé', S(P.benefice), 'recettes nettes − coût d\'achat des cartes vendues', sign(P.benefice)) +
+        head('Achats et stock · actuels') +
+        row('Total des achats', E(A.achats), 'prix d\'achat × quantité, hors frais') +
+        row('Frais d\'achat', E(A.fraisAchat)) +
+        row('Valeur estimée du stock', E(A.stock), 'cartes non vendues, à la cote') +
+        row('Plus-value potentielle', S(A.plusValue), 'prix affiché (sinon cote) − coût d\'achat, sur le stock', sign(A.plusValue));
+      const note = $s('dashProfitNote'), n1 = P.ventesSansCout, n2 = A.stockSansCout, n3 = M.undated;
+      if (note) note.textContent = (n1 ? n1 + ' carte' + (n1 > 1 ? 's' : '') + ' vendue' + (n1 > 1 ? 's' : '') + ' sans prix d\'achat ne ' + (n1 > 1 ? 'sont' : 'est') + ' pas comptée' + (n1 > 1 ? 's' : '') + ' dans le bénéfice. ' : '') + (n2 ? n2 + ' carte' + (n2 > 1 ? 's' : '') + ' en stock sans prix d\'achat ne ' + (n2 > 1 ? 'sont' : 'est') + ' pas comptée' + (n2 > 1 ? 's' : '') + ' dans la plus-value. ' : '') + (n3 ? n3 + ' carte' + (n3 > 1 ? 's vendues' : ' vendue') + ' sans date ne ' + (n3 > 1 ? 'sont' : 'est') + ' pas comptée' + (n3 > 1 ? 's' : '') + ' dans cette période.' : '');
     }
+
 
 
     // ===== Ventes : transactions (un numéro de vente partagé par les lignes vendues ensemble) =====
@@ -1566,7 +1592,7 @@
     const saleSameNum = (a, b) => (finHas(a) ? parseFloat(a) : null) === (finHas(b) ? parseFloat(b) : null);
     // Recolle une ligne remise en stock à une ligne identique (même carte, statut, emplacement, coût), sans perdre de photo ni de note
     function saleMergeInto(c) {
-      const t = cards.find(o => o !== c && o.statut === c.statut && impKeyStrict(o) === impKeyStrict(c) && saleSameNum(o.prixAchat, c.prixAchat) && saleSameNum(o.fraisAchat, c.fraisAchat) &&
+      const t = cards.find(o => o !== c && o.statut === c.statut && impKeyStrict(o) === impKeyStrict(c) && saleSameNum(o.prixAchat, c.prixAchat) && saleSameNum(o.fraisAchat, c.fraisAchat) && (o.dateAchat || '') === (c.dateAchat || '') &&
         (c.photos || []).every(p => (o.photos || []).includes(p)) && (!c.notes || c.notes === o.notes));
       if (!t) return false;
       t.qte = (parseInt(t.qte) || 1) + (parseInt(c.qte) || 1); cards.splice(cards.indexOf(c), 1); return true;
@@ -1740,6 +1766,7 @@
       if (impN(a.emplacement) !== impN(b.emplacement)) return 'emplacement différent';
       if (!saleSameNum(a.prixAchat, b.prixAchat) || !saleSameNum(a.fraisAchat, b.fraisAchat)) return 'coût d\'achat différent';
       if (!saleSameNum(a.prixAffiche, b.prixAffiche) || impN(a.plateforme) !== impN(b.plateforme)) return 'prix affiché ou plateforme différent';
+      if ((a.dateAchat || '') !== (b.dateAchat || '')) return 'date d\'achat différente';
       if (!(b.photos || []).every(p => (a.photos || []).includes(p))) return 'photos propres à la ligne';
       if (b.notes && b.notes !== a.notes) return 'notes différentes';
       return '';
@@ -1979,6 +2006,7 @@
           <div><label class="block text-xs font-medium text-slate-500 mb-1">Prix du lot (€)</label><input type="number" step="any" min="0" inputmode="decimal" id="sp_total" oninput="splitRender()" placeholder="0.00" class="w-full px-3.5 py-2.5 rounded-xl font-mono bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border" /></div>
           <div><label class="block text-xs font-medium text-slate-500 mb-1">Frais du lot (€, facultatif)</label><input type="number" step="any" min="0" inputmode="decimal" id="sp_frais" oninput="splitRender()" placeholder="0.00" class="w-full px-3.5 py-2.5 rounded-xl font-mono bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border" /></div>
         </div>
+        <div><label class="block text-xs font-medium text-slate-500 mb-1">Date d'achat (facultative)</label><input type="date" id="sp_date" value="${getTodayStr()}" class="w-full px-3.5 py-2.5 rounded-xl font-mono bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border" /></div>
         <div id="spModes" class="grid grid-cols-2 gap-2"></div>
         <div id="spInfo" class="rounded-xl bg-slate-50 dark:bg-obs-elevated px-3 py-2.5 text-xs space-y-1"></div>
         <div class="grid grid-cols-2 gap-2 pt-1"><button onclick="$s('splitModal').remove()" class="tap-btn py-2.5 rounded-xl text-xs font-bold border border-slate-200 dark:border-obs-border">Annuler</button><button id="spApply" onclick="splitApply()" class="tap-btn py-2.5 rounded-xl text-xs font-bold bg-emerald-500 text-white">Répartir</button></div>`;
@@ -2007,7 +2035,8 @@
       const lines = splitLines(), total = parseFloat($s('sp_total').value), frais = parseFloat($s('sp_frais').value);
       if (!lines.length || !isFinite(total) || total < 0) return;
       const u = finSplit(lines, total, SPLIT.mode), f = isFinite(frais) && frais > 0 ? finSplit(lines, frais, SPLIT.mode) : null;
-      lines.forEach((c, i) => { c.prixAchat = u[i]; if (f) c.fraisAchat = f[i]; });
+      const dAch = $s('sp_date') ? $s('sp_date').value : '';
+      lines.forEach((c, i) => { c.prixAchat = u[i]; if (f) c.fraisAchat = f[i]; if (dAch) c.dateAchat = dAch; });
       saveState(); refreshAll(); $s('splitModal').remove();
       showToast('Coût réparti sur ' + lines.length + ' ligne' + (lines.length > 1 ? 's' : ''));
     }
@@ -2238,7 +2267,7 @@
       }
       INV.sel.forEach(id => {
         const c = cards.find(x => x.id === id); if (!c) return;
-        if (field === 'statut') { c.statut = v; if (v !== 'En vente') delete c.reserveDepuis; if (v === 'En vente' && !c.dateMiseEnVente) c.dateMiseEnVente = getTodayStr(); }
+        if (field === 'statut') { const was = c.statut; c.statut = v; if (v !== 'En vente') delete c.reserveDepuis; if (v === 'En vente' && !c.dateMiseEnVente) c.dateMiseEnVente = getTodayStr(); if (v === 'En vente' && was !== 'En vente') { if (!(parseFloat(c.prixAffiche) > 0) && parseFloat(c.prixEstime) > 0) c.prixAffiche = c.prixEstime; priceLog(c, c.prixAffiche, 'mise en vente'); } }
         else if (field === 'emplacement') c.emplacement = v === '__none' ? '' : v;
         else c.plateforme = v;
       });
@@ -2552,7 +2581,7 @@
     }
 
     // ===== Pied de page, version et textes légaux =====
-    const APP_VERSION = '0.5.6';
+    const APP_VERSION = '0.5.7';
     const APP_BUILD = '2026-12-14';
     // ⚠ À COMPLÉTER avec tes informations réelles (elles s'affichent dans les mentions légales).
     const SITE_INFO = {
@@ -2643,6 +2672,16 @@
 
     // Notes de version : une entrée par version, la plus récente en premier (à tenir à jour avec CHANGELOG.md).
     const PATCH_NOTES = [
+      { v: '0.5.7', d: '2026-12-20', titre: 'Tableau de bord : à faire, périodes et dépenses', sections: [
+        { t: 'Nouveautés', i: [
+          "Bloc « À faire » en haut du tableau de bord : cartes à trier, annonces à relancer, points à vérifier et lignes identiques à regrouper, chacun s'ouvre d'un toucher.",
+          "Choix de période pour les ventes (tout, ce mois, 3 derniers mois, cette année) : il s'applique au chiffre d'affaires, aux frais de vente, aux recettes nettes et au bénéfice. Le stock et les achats restent un état actuel.",
+          "Nouvelle date « Acheté le » (facultative, remplie automatiquement pour une nouvelle carte, et proposée dans « Coût du lot »). Le graphique mensuel affiche alors les achats à côté des recettes.",
+          "Toutes les extensions sont consultables avec « Afficher tout ».",
+          "Passer des cartes en vente par la sélection multiple reprend maintenant la cote comme prix affiché et l'inscrit dans l'historique des prix."
+        ] },
+        { t: 'Corrigé', i: ["Le graphique mensuel couvre six mois consécutifs, mois sans vente compris, avec des barres proportionnelles. Les ventes sans date sont signalées sous le graphique."] }
+      ] },
       { v: '0.5.6', d: '2026-12-19', titre: 'Inventaire plus lisible sur téléphone', sections: [
         { t: 'Amélioré', i: [
           "Sur téléphone, la recherche occupe toute la largeur au lieu d'être réduite à une icône.",
@@ -3233,31 +3272,77 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
     // -----------------------------------------------------------------------
     // 7. DASHBOARD RENDERING
     // -----------------------------------------------------------------------
-    function renderDashboard() {
-      const counts = { 'À trier': 0, 'En stock': 0, 'En vente': 0, 'Vendu': 0 };
-      let totalQty = 0;
-      let stockVal = 0, stockQty = 0;
-      let listedVal = 0, listedQty = 0;
-      let soldVal = 0, soldEstBase = 0;
+    // ===== Tableau de bord : un seul modèle de calcul, période pour les ventes, bloc « À faire » =====
+    const DASH = { period: 'all', setsAll: false, init: false };
+    const DASH_LABELS = { all: 'tout', month: 'ce mois', '3m': '3 derniers mois', year: 'cette année' };
+    function dashInPeriod(d, key) {
+      if (key === 'all') return true;
+      if (!d || String(d).length < 7) return false;
+      const t = getTodayStr(), m = t.slice(0, 7), ym = String(d).slice(0, 7);
+      if (key === 'month') return ym === m;
+      if (key === 'year') return ym.slice(0, 4) === t.slice(0, 4);
+      if (key === '3m') { const [Y, M] = t.split('-').map(Number), s = new Date(Y, M - 3, 1), start = s.getFullYear() + '-' + String(s.getMonth() + 1).padStart(2, '0'); return ym >= start && ym <= m; }
+      return true;
+    }
+    // all : tout l'inventaire (achats, stock, plus-value, export) ; per : seulement les ventes de la période choisie
+    function dashModel() {
+      const sold = cards.filter(c => c.statut === 'Vendu'), soldP = sold.filter(c => dashInPeriod(c.dateVente, DASH.period));
+      const undated = DASH.period === 'all' ? 0 : sold.filter(c => !c.dateVente).reduce((s, c) => s + (parseInt(c.qte) || 1), 0);
+      return { all: finTotals(cards), per: finTotals(soldP), soldP, undated };
+    }
+    function dashSetPeriod(k) {
+      if (!DASH_LABELS[k]) return;
+      DASH.period = k; prefs.dashPeriod = k; prefsSave(); renderDashboard(); renderFinance();
+    }
+    function dashToggleSets() { DASH.setsAll = !DASH.setsAll; renderDashboard(); }
+    // lignes identiques qui peuvent être recollées (comparaison par paquets pour rester rapide sur un grand inventaire)
+    function dashMergeable() {
+      const buckets = new Map();
+      cards.filter(c => c.statut !== 'Vendu').forEach(c => { const k = ['licence', 'nom', 'set', 'numero', 'edition', 'langue', 'etat'].map(f => impN(c[f])).join('|'); if (!buckets.has(k)) buckets.set(k, []); buckets.get(k).push(c); });
+      let absorbable = 0; const ids = [];
+      buckets.forEach(b => { if (b.length < 2) return; exRegroupPlan(b).merges.forEach(g => { absorbable += g.members.length; ids.push(g.target.id, ...g.members.map(m => m.id)); }); });
+      return { absorbable, ids };
+    }
+    function dashTodoItems() {
+      const items = [], plural = (n, s, p) => n + ' ' + (n > 1 ? p : s);
+      const toSort = cards.filter(c => c.statut === 'À trier').reduce((s, c) => s + (parseInt(c.qte) || 1), 0);
+      if (toSort) items.push({ txt: plural(toSort, 'carte à trier', 'cartes à trier'), go: "switchTab('sort')" });
+      let rel = 0, urg = 0; cards.forEach(c => { const l = getAlertLevel(c); if (l === 'À relancer') rel++; else if (l === 'Urgent') urg++; });
+      if (rel + urg) items.push({ txt: plural(rel + urg, 'annonce à relancer', 'annonces à relancer') + (urg ? ' (dont ' + plural(urg, 'urgente', 'urgentes') + ')' : ''), go: "switchTab('alerts')" });
+      const iss = listingIssues().length; if (iss) items.push({ txt: plural(iss, 'point à vérifier', 'points à vérifier'), go: "switchTab('alerts')" });
+      const mg = dashMergeable().absorbable; if (mg) items.push({ txt: plural(mg, 'ligne identique peut être regroupée', 'lignes identiques peuvent être regroupées'), go: 'dashRegroup()' });
+      return items;
+    }
+    function dashRegroup() {
+      const M = dashMergeable(); if (!M.ids.length) return;
+      INV.selMode = true; INV.sel = new Set(M.ids); switchTab('inventory'); renderInventory(); selRegroup();
+    }
+    function renderDashTodo() {
+      const box = document.getElementById('dashTodo'); if (!box) return;
+      const it = dashTodoItems();
+      box.innerHTML = '<p class="text-sm font-bold mb-2">À faire</p>' + (it.length
+        ? '<div class="space-y-1.5">' + it.map(x => '<button onclick="' + x.go + '" class="tap-btn w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-obs-elevated/60 border border-slate-200/60 dark:border-obs-border flex items-center justify-between gap-3 text-left"><span class="text-xs font-semibold">' + esc2(x.txt) + '</span><svg class="w-4 h-4 text-slate-400 shrink-0"><use href="#ic-chevron-right"/></svg></button>').join('') + '</div>'
+        : '<p class="text-xs text-emerald-500 font-semibold">Tout est à jour ✓</p>');
+    }
 
+    function renderDashboard() {
+      if (!DASH.init) {
+        DASH.init = true;
+        if (DASH_LABELS[prefs.dashPeriod]) DASH.period = prefs.dashPeriod;
+        const ps = document.getElementById('dashPeriodSelect'); if (ps) ps.value = DASH.period;
+      }
+      const M = dashModel();
+      const counts = { 'À trier': 0, 'En stock': 0, 'En vente': 0, 'Vendu': 0 };
+      let totalQty = 0, stockQty = 0, listedQty = 0;
       cards.forEach(c => {
         const q = parseInt(c.qte) || 1;
         totalQty += q;
         if (counts[c.statut] !== undefined) counts[c.statut] += q;
-
-        if (c.statut !== 'Vendu') {
-          stockVal += lineTotalEstime(c);
-          stockQty += q;
-        }
-        if (c.statut === 'En vente') {
-          listedVal += (parseFloat(c.prixAffiche) || parseFloat(c.prixEstime) || 0) * q;
-          listedQty += q;
-        }
-        if (c.statut === 'Vendu') {
-          soldVal += (parseFloat(c.prixVendu) || 0);
-          soldEstBase += lineTotalEstime(c);
-        }
+        if (c.statut !== 'Vendu') stockQty += q;
+        if (c.statut === 'En vente') listedQty += q;
       });
+      const stockVal = M.all.stock / 100, listedVal = M.all.listed / 100, soldVal = M.per.ca / 100, soldEstBase = M.per.soldEst / 100;
+      renderDashTodo();
 
       document.getElementById('kpiToSort').textContent = counts['À trier'];
       document.getElementById('kpiStockVal').textContent = formatEuro(stockVal);
@@ -3268,7 +3353,7 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
 
       const diff = soldVal - soldEstBase;
       const deltaEl = document.getElementById('kpiSoldDelta');
-      deltaEl.textContent = `Écart cote : ${diff >= 0 ? '+' : ''}${formatEuro(diff)}`;
+      deltaEl.textContent = `Écart cote : ${diff >= 0 ? '+' : ''}${formatEuro(diff)}` + (DASH.period !== 'all' ? ' · ' + DASH_LABELS[DASH.period] : '');
       deltaEl.className = `text-[11px] font-semibold mt-1 ${diff >= 0 ? 'text-emerald-500' : 'text-rose-500'}`;
 
       document.getElementById('dashTotalCardsBadge').textContent = `${totalQty} carte${totalQty > 1 ? 's' : ''}`;
@@ -3347,9 +3432,11 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
         else bySet[key].stock += lineTotalEstime(c);
       });
 
-      document.getElementById('dashSetsGrid').innerHTML = Object.entries(bySet)
-        .sort((a, b) => b[1].stock - a[1].stock)
-        .slice(0, 6)
+      const setEntries = Object.entries(bySet).sort((a, b) => b[1].stock - a[1].stock);
+      const setMore = document.getElementById('dashSetsMore');
+      if (setMore) { setMore.classList.toggle('hidden', setEntries.length <= 6); setMore.textContent = DASH.setsAll ? 'Réduire' : 'Afficher tout (' + setEntries.length + ' extensions)'; }
+      document.getElementById('dashSetsGrid').innerHTML = setEntries
+        .slice(0, DASH.setsAll ? setEntries.length : 6)
         .map(([name, d]) => {
           const pct = d.total > 0 ? Math.round((d.sold / d.total) * 100) : 0;
           return `
@@ -3411,26 +3498,31 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
       document.getElementById('statMonthRev').textContent = formatEuro(rev);
       document.getElementById('statMonthAvg').textContent = formatEuro(avg);
 
-      const byM = {};
-      sold.forEach(c => {
-        const k = c.dateVente?.length >= 7 ? c.dateVente.slice(0, 7) : 'N/A';
-        byM[k] = (byM[k] || 0) + (parseFloat(c.prixVendu) || 0);
-      });
-      const entries = Object.entries(byM).sort((a, b) => a[0].localeCompare(b[0])).slice(-6);
-      const maxV = Math.max(...entries.map(e => e[1]), 1);
-
-      document.getElementById('dashMonthChart').innerHTML = entries.map(([m, val]) => {
-        const pct = Math.max(15, Math.round((val / maxV) * 100));
-        const lbl = m === 'N/A' ? 'N/A' : m.slice(5) + '/' + m.slice(2, 4);
-        const active = sel === m;
+      const months = [], now = new Date();
+      for (let i = 5; i >= 0; i--) { const d = new Date(now.getFullYear(), now.getMonth() - i, 1); months.push(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')); }
+      const rec = {}, buy = {};
+      sold.forEach(c => { const k = (c.dateVente || '').slice(0, 7); if (k.length === 7) rec[k] = (rec[k] || 0) + finC(c.prixVendu); });
+      cards.forEach(c => { const k = (c.dateAchat || '').slice(0, 7); if (k.length === 7) { const l = finLine(c); if (l.hasCost) buy[k] = (buy[k] || 0) + l.cost; } });
+      const hasBuys = Object.keys(buy).length > 0, maxV = Math.max(1, ...months.map(m => Math.max(rec[m] || 0, hasBuys ? (buy[m] || 0) : 0)));
+      const hh = v => (v > 0 ? 'height:' + Math.max(3, Math.round(v / maxV * 100)) + '%' : 'height:0');
+      document.getElementById('dashMonthChart').innerHTML = months.map(m => {
+        const r = rec[m] || 0, b = buy[m] || 0, active = sel === m;
         return `
-          <div onclick="document.getElementById('dashMonthSelect').value='${m}'; renderMonthlyStats();" class="flex-1 flex flex-col items-center justify-end h-full cursor-pointer group">
-            <span class="text-[10px] font-mono text-slate-500 mb-1">${Math.round(val)}€</span>
-            <div style="height:${pct}%" class="w-full max-w-[34px] rounded-t-lg transition-all ${active ? 'bg-obs-orange' : 'bg-emerald-500/85 group-hover:bg-emerald-500'}"></div>
-            <span class="text-[10px] font-mono text-slate-400 mt-1">${lbl}</span>
+          <div onclick="const s = document.getElementById('dashMonthSelect'); if ([...s.options].some(o => o.value === '${m}')) { s.value = '${m}'; renderMonthlyStats(); }" class="flex-1 flex flex-col items-center justify-end h-full cursor-pointer group" title="${m.slice(5)}/${m.slice(0, 4)} · recettes ${formatEuro(r / 100)}${hasBuys ? ' · achats ' + formatEuro(b / 100) : ''}">
+            <span class="text-[10px] font-mono text-slate-500 mb-1">${Math.round(r / 100)}€</span>
+            <div class="w-full h-full flex items-end justify-center gap-0.5">
+              <div style="${hh(r)}" class="w-full ${hasBuys ? 'max-w-[16px]' : 'max-w-[34px]'} rounded-t-lg transition-all ${active ? 'bg-obs-orange' : 'bg-emerald-500/85 group-hover:bg-emerald-500'}"></div>
+              ${hasBuys ? `<div style="${hh(b)}" class="w-full max-w-[16px] rounded-t-lg transition-all bg-sky-500/70"></div>` : ''}
+            </div>
+            <span class="text-[10px] font-mono text-slate-400 mt-1">${m.slice(5)}/${m.slice(2, 4)}</span>
+            ${hasBuys ? `<span class="text-[9px] font-mono text-sky-500">${b > 0 ? '−' + Math.round(b / 100) + '€' : '·'}</span>` : ''}
           </div>
         `;
-      }).join('') || `<div class="w-full h-full flex items-center justify-center text-xs text-slate-400">Aucune vente enregistrée</div>`;
+      }).join('');
+      const undatedQty = sold.filter(c => !c.dateVente).reduce((s, c) => s + (parseInt(c.qte) || 1), 0);
+      const undatedBuy = hasBuys ? cards.filter(c => !c.dateAchat && finLine(c).hasCost).reduce((s, c) => s + (parseInt(c.qte) || 1), 0) : 0;
+      const note = document.getElementById('dashMonthNote');
+      if (note) note.innerHTML = [hasBuys ? '<span class="text-emerald-500">■</span> Recettes · <span class="text-sky-500">■</span> Achats' : '', undatedQty ? undatedQty + ' carte' + (undatedQty > 1 ? 's vendues' : ' vendue') + ' sans date de vente, hors graphique' : '', undatedBuy ? undatedBuy + ' carte' + (undatedBuy > 1 ? 's' : '') + ' avec un coût mais sans date d\'achat, hors graphique' : ''].filter(Boolean).join(' · ');
     }
 
     // -----------------------------------------------------------------------
@@ -4241,6 +4333,7 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
         document.getElementById('f_prixVendu').value = c.prixVendu ?? '';
         document.getElementById('f_dateVente').value = c.dateVente || '';
         document.getElementById('f_reserveDepuis').value = c.reserveDepuis || '';
+        document.getElementById('f_dateAchat').value = c.dateAchat || '';
         document.getElementById('f_fraisPlateforme').value = c.fraisPlateforme ?? '';
         document.getElementById('f_fraisPort').value = c.fraisPort ?? '';
         document.getElementById('f_prixAchat').value = c.prixAchat ?? '';
@@ -4255,6 +4348,7 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
         setFormStatus('À trier');
         document.getElementById('f_licence').value = 'Pokémon';
         document.getElementById('f_emplacement').value = 'Classeur';
+        document.getElementById('f_dateAchat').value = getTodayStr();
         document.getElementById('f_qte').value = 1;
         document.getElementById('f_deleteBtn').classList.add('hidden');
       }
@@ -4293,6 +4387,7 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
         fraisPlateforme: money('f_fraisPlateforme'), fraisPort: money('f_fraisPort'), prixAchat: money('f_prixAchat'), fraisAchat: money('f_fraisAchat'),
         dateVente: document.getElementById('f_dateVente').value,
         reserveDepuis: document.getElementById('f_statut').value === 'En vente' ? document.getElementById('f_reserveDepuis').value : '',
+        dateAchat: document.getElementById('f_dateAchat').value,
         notes: document.getElementById('f_notes').value.trim(),
         photos: PH.cur.slice(),
         ...pxData()
@@ -4322,9 +4417,11 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
       const priorStatut = prevSold ? prevSold.statut : null, priorPrice = prevSold ? parseFloat(prevSold.prixAffiche) : NaN;
       const noReserve = !data.reserveDepuis;
       if (noReserve) delete data.reserveDepuis;
+      const noAchat = !data.dateAchat;
+      if (noAchat) delete data.dateAchat;
       if (id) {
         const idx = cards.findIndex(x => x.id === id);
-        if (idx !== -1) { cards[idx] = { ...cards[idx], ...data }; if (saleCleared) { delete cards[idx].venteId; delete cards[idx].ancienEmplacement; } if (noReserve) delete cards[idx].reserveDepuis; }
+        if (idx !== -1) { cards[idx] = { ...cards[idx], ...data }; if (saleCleared) { delete cards[idx].venteId; delete cards[idx].ancienEmplacement; } if (noReserve) delete cards[idx].reserveDepuis; if (noAchat) delete cards[idx].dateAchat; }
         showToast("Carte mise à jour");
       } else {
         cards.unshift(data);
@@ -4525,7 +4622,8 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
       { f: 'fraisPort', label: 'Frais de port (€)', al: ['Frais de port (€)', 'Frais de port', 'Frais d\'expédition'], opt: true },
       { f: 'prixAchat', label: 'Prix d\'achat (€ / carte)', al: ['Prix d\'achat (€ / carte)', 'Prix d\'achat'], opt: true },
       { f: 'fraisAchat', label: 'Frais d\'achat (€ / carte)', al: ['Frais d\'achat (€ / carte)', 'Frais d\'achat'], opt: true },
-      { f: 'venteId', label: 'N° de vente', al: ['N° de vente', 'Numéro de vente', 'Vente'], opt: true }
+      { f: 'venteId', label: 'N° de vente', al: ['N° de vente', 'Numéro de vente', 'Vente'], opt: true },
+      { f: 'dateAchat', label: 'Date d\'achat', al: ['Date d\'achat', 'Acheté le'], opt: true }
     ];
 
     // Nombre : accepte 1234.56, 1 234,56 €, 1.234,56, 1,234.56 ; renvoie { n, bad }
@@ -4614,8 +4712,9 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
         dateVente: dt('dateVente', 'date de vente'), prixVendu: num('prixVendu', 'prix de vente', null),
         emplacement: str('emplacement'), notes: str('notes', 2000),
         fraisPlateforme: num('fraisPlateforme', 'frais de plateforme', null), fraisPort: num('fraisPort', 'frais de port', null),
-        prixAchat: num('prixAchat', 'prix d\'achat', null), fraisAchat: num('fraisAchat', 'frais d\'achat', null)
+        prixAchat: num('prixAchat', 'prix d\'achat', null), fraisAchat: num('fraisAchat', 'frais d\'achat', null), dateAchat: dt('dateAchat', 'date d\'achat')
       };
+      if (!c.dateAchat) delete c.dateAchat;
       const vid = str('venteId', 60);
       if (statut === 'Vendu' && c.emplacement) { c.ancienEmplacement = c.emplacement; c.emplacement = ''; }
       if (statut === 'Vendu' && vid) { if (/^[\w.\-]{1,60}$/.test(vid)) c.venteId = vid; else warn('n° de vente invalide « ' + shown(vid) + ' » : ignoré'); }
@@ -4700,6 +4799,7 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
         if (nz(o.prixMarche, 0) > 0) { c.prixMarche = o.prixMarche; c.prixMarcheMaj = dt(o.prixMarcheMaj) || getTodayStr(); }
         if (statut === 'Vendu' && /^[\w.\-]{1,60}$/.test(s(o.venteId, 60))) c.venteId = s(o.venteId, 60);
         if (statut === 'Vendu' && s(o.ancienEmplacement, 100)) c.ancienEmplacement = s(o.ancienEmplacement, 100);
+        if (typeof o.dateAchat === 'string' && impDate(o.dateAchat).v) c.dateAchat = impDate(o.dateAchat).v;
         if (Array.isArray(o.prixHistorique)) {
           const hh = o.prixHistorique.filter(e => e && typeof e === 'object' && typeof e.d === 'string' && impDate(e.d).v && typeof e.p === 'number' && isFinite(e.p) && e.p > 0 && ['mise en vente', 'relance', 'modification', 'fiche'].includes(e.m)).slice(-40).map(e => ({ d: impDate(e.d).v, p: e.p, m: e.m }));
           if (hh.length) c.prixHistorique = hh;
@@ -4874,7 +4974,8 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
         ['Date de dernière relance', c => c.dateRelance || ''], ['Date de vente', c => c.dateVente || ''], ['Prix de vente réel (€)', c => nb(c.prixVendu)],
         ['Emplacement', c => txt(c.emplacement || (c.statut === 'Vendu' ? c.ancienEmplacement : '') || '')], ['Notes', c => txt(c.notes)],
         ['Frais de plateforme (€)', c => nb(c.fraisPlateforme)], ['Frais de port (€)', c => nb(c.fraisPort)], ['Prix d\'achat (€ / carte)', c => nb(c.prixAchat)], ['Frais d\'achat (€ / carte)', c => nb(c.fraisAchat)],
-        ['N° de vente', c => txt(c.statut === 'Vendu' ? (c.venteId || '') : '')]
+        ['N° de vente', c => txt(c.statut === 'Vendu' ? (c.venteId || '') : '')],
+        ['Date d\'achat', c => c.dateAchat || '']
       ];
       return '\uFEFF' + [cols.map(c => c[0]).join(';')].concat(list.map(c => cols.map(col => col[1](c)).join(';'))).join('\r\n') + '\r\n';
     }
@@ -4941,7 +5042,8 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
           'Frais de port (€)': c.fraisPort ?? '',
           'Prix d\'achat (€ / carte)': c.prixAchat ?? '',
           'Frais d\'achat (€ / carte)': c.fraisAchat ?? '',
-          'N° de vente': c.statut === 'Vendu' ? (c.venteId || '') : ''
+          'N° de vente': c.statut === 'Vendu' ? (c.venteId || '') : '',
+          'Date d\'achat': c.dateAchat || ''
         }));
         XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(invRows), 'Inventaire');
 
@@ -4961,14 +5063,14 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
           XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(alertRows), 'Alertes');
 
           const totalQty = cards.reduce((s, c) => s + (parseInt(c.qte) || 1), 0);
-          const stockVal = cards.filter(c => c.statut !== 'Vendu').reduce((s, c) => s + lineTotalEstime(c), 0);
-          const soldRev = cards.filter(c => c.statut === 'Vendu').reduce((s, c) => s + (parseFloat(c.prixVendu) || 0), 0);
+          const FT = finTotals(cards);
+          const stockVal = FT.stock / 100;
+          const soldRev = FT.ca / 100;
           const dashRows = [
             { 'Indicateur': 'Cartes totales en inventaire', 'Valeur': totalQty },
             { 'Indicateur': 'Valeur estimée du stock actif (€)', 'Valeur': stockVal },
             { 'Indicateur': 'Chiffre d\'affaires réalisé (€)', 'Valeur': soldRev }
           ];
-          const FT = finTotals(cards);
           if (FT.hasData) dashRows.push(
             { 'Indicateur': 'Total des achats, hors frais (€)', 'Valeur': FT.achats / 100 },
             { 'Indicateur': 'Dépenses annexes : frais d\'achat et de vente (€)', 'Valeur': FT.annexes / 100 },

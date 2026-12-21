@@ -2,6 +2,25 @@
 
 Chaque version est listée avec ce qui a été ajouté, corrigé ou modifié. Le design n'est jamais modifié sans validation.
 
+## 0.5.7 — 20/12/2026 · Lot 9 : tableau de bord et automatisations
+
+**Ajouté**
+- **Bloc « À faire »** en haut du tableau de bord, au style des cartes existantes : cartes à trier (quantités additionnées), annonces à relancer (dont urgentes ; une annonce réservée n'est pas comptée), points à vérifier, lignes identiques qui peuvent être regroupées. Chaque ligne s'ouvre d'un toucher (Trier, Alertes, ou l'aperçu de regroupement avec les lignes concernées déjà sélectionnées). Sans rien à faire : « Tout est à jour ✓ ». La détection des lignes à regrouper compare par paquets de cartes identiques : 6 000 lignes en moins de 1,5 s.
+- **Période pour les ventes** (Tout, Ce mois, 3 derniers mois = mois en cours et deux précédents, Cette année) : elle s'applique à la carte « Ventes réalisées » et à son écart cote, à la carte « Bénéfice réalisé » et au groupe « Ventes » de la Rentabilité (chiffre d'affaires, frais de vente, recettes nettes, bénéfice). Le stock, les achats, les frais d'achat et la plus-value restent des états actuels. Une vente sans date n'entre que dans « Tout », avec une note ; la période est mémorisée sur l'appareil.
+- **Date d'achat** (`dateAchat`, facultative) : champ « Acheté le » dans la fiche (prérempli à aujourd'hui pour une nouvelle carte), date proposée dans « Coût du lot », colonne « Date d'achat » à la fin des fichiers xlsx et csv, import (jj/mm/aa, ISO…) et sauvegarde .json revalidés. Deux lignes dont la date d'achat diffère ne se regroupent pas, et l'annulation d'une vente ne recolle pas une ligne à du stock acheté un autre jour.
+- **Graphique mensuel** : barres « Achats » (sky) à côté des « Recettes » dès qu'une carte avec coût a une date d'achat, légende, montant des achats sous chaque mois, note sur les cartes au coût sans date d'achat.
+- **Extensions** : toutes les extensions sont consultables (« Afficher tout (N extensions) » / « Réduire » au-delà de 6).
+- **Automatisation** : passer des cartes « En vente » par la sélection multiple reprend la cote comme prix affiché (si elle existe et si aucun prix n'est saisi) et inscrit « mise en vente » dans l'historique des prix. Une annonce déjà en vente n'est pas modifiée ; une carte sans cote reste sans prix et est signalée dans « À vérifier ».
+
+**Modifié**
+- **Source de calcul unique** : le tableau de bord, la Rentabilité et l'export Excel utilisent le même modèle (`dashModel`, `finTotals`), y compris la valeur du stock, les annonces en ligne et la cote des cartes vendues. Les tests comparent les trois.
+- **Rentabilité** en deux groupes, « Ventes · période » et « Achats et stock · actuels ». La ligne « Dépenses annexes » est répartie en « Frais d'achat » et « Frais de vente » ; l'export Excel garde « Dépenses annexes ».
+
+**Corrigé**
+- Le graphique mensuel couvre six mois consécutifs, mois sans vente compris (avant : seulement les mois avec une vente), avec des barres proportionnelles (la hauteur minimale de 15 % faussait les écarts). Les ventes sans date sont signalées sous le graphique (avant : barre « N/A »). Cliquer sur un mois absent de la liste ne vide plus le choix.
+
+**Inchangé** : design, connexion Supabase, synchronisation, service worker, import et export existants, finances et ventes.
+
 ## 0.5.6 — 19/12/2026 · Inventaire plus lisible sur téléphone
 
 **Amélioré (téléphone uniquement, moins de 768 px de large)**
