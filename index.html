@@ -1150,6 +1150,7 @@
             </div>
             <div id="f_siblings" style="grid-column: 1 / -1" class="hidden rounded-xl bg-slate-50 dark:bg-obs-elevated p-3"></div>
             <div id="f_priceHist" style="grid-column: 1 / -1" class="hidden rounded-xl bg-slate-50 dark:bg-obs-elevated p-3"></div>
+            <div id="f_lot" style="grid-column: 1 / -1" class="hidden rounded-xl bg-slate-50 dark:bg-obs-elevated p-3"></div>
           </div>
         </div>
 
@@ -1234,11 +1235,11 @@
         <button onclick="closeListingModal()" class="text-xs font-semibold text-slate-400">Fermer</button>
       </div>
 
-      <div class="grid grid-cols-2 gap-2 mb-3">
+      <div id="lpPlatRow" class="grid grid-cols-2 gap-2 mb-3">
         <button id="lpVinted" onclick="setListingPlatform('Vinted')" class="tap-btn py-2.5 rounded-xl text-xs font-bold border border-slate-200 dark:border-obs-border">Vinted</button>
         <button id="lpCardmarket" onclick="setListingPlatform('Cardmarket')" class="tap-btn py-2.5 rounded-xl text-xs font-bold border border-slate-200 dark:border-obs-border">Cardmarket</button>
       </div>
-      <button onclick="phShare()" class="tap-btn w-full mb-3 py-2.5 rounded-xl text-xs font-bold border border-slate-200 dark:border-obs-border">📷 Partager les photos de la carte</button>
+      <button id="lpPhotoBtn" onclick="phShare()" class="tap-btn w-full mb-3 py-2.5 rounded-xl text-xs font-bold border border-slate-200 dark:border-obs-border">📷 Partager les photos de la carte</button>
       <div id="lpAlso" class="mb-3 space-y-1.5"></div>
 
       <div>
@@ -1570,12 +1571,14 @@
         sold.statut = 'Vendu'; sold.prixVendu = Math.max(0, parseFloat(it.price) || 0); sold.plateforme = shared.plateforme;
         sold.dateVente = shared.date || getTodayStr(); sold.venteId = venteId;
         sold.fraisPlateforme = tp > 0 ? fp[i] / 100 : null; sold.fraisPort = to > 0 ? fo[i] / 100 : null;
-        saleLeaveLocation(sold); delete sold.reserveDepuis;
+        saleLeaveLocation(sold); delete sold.reserveDepuis; delete sold.lotId;
         if (whole && listedOn.length) reminders.push({ nom: sold.nom, plateformes: listedOn });
         if (whole) delete sold.aussiSur;
         lines.push(sold);
       });
-      return { venteId, lines, reminders };
+      const grp = new Map(); reminders.forEach(r => { const k = r.plateformes.slice().sort().join('|'); if (!grp.has(k)) grp.set(k, []); grp.get(k).push(r); });
+      const merged = [...grp.values()].map(g => (g.length === 1 ? g[0] : { nom: g.length + ' cartes (dont ' + g[0].nom + ')', plateformes: g[0].plateformes }));
+      return { venteId, lines, reminders: merged };
     }
     function saleGroups() {
       const map = new Map();
@@ -1760,6 +1763,7 @@
     // '' si b peut être recollée dans a, sinon la raison
     function exWhyNot(a, b) {
       if (a.statut === 'Vendu' || b.statut === 'Vendu') return 'ligne vendue';
+      if (a.lotId || b.lotId) return 'ligne dans un lot';
       if (!exSameCard(a, b)) return 'carte différente';
       if (impN(a.etat) !== impN(b.etat)) return 'état différent';
       if (a.statut !== b.statut) return 'statut différent';
@@ -1912,22 +1916,30 @@
 
     // Contrôles d'incohérence (bloc « À vérifier » de l'onglet Alertes)
     function listingIssues() {
-      const out = [], add = (c, kind, msg) => out.push({ id: c.id, kind, nom: c.nom, msg });
+      const out = [], add = (c, kind, msg, nom) => out.push({ id: c.id, kind, nom: nom || c.nom, msg });
       const sel = cards.filter(c => c.statut === 'En vente');
       sel.forEach(c => {
         const p = parseFloat(c.prixAffiche), uc = listUnitCost(c);
         if (!(p > 0)) add(c, 'prix', 'Pas de prix affiché (la cote est utilisée)');
         if (!c.plateforme) add(c, 'plateforme', 'Plateforme non renseignée');
-        if (!(c.photos || []).length) add(c, 'photo', 'Aucune photo');
-        if (uc !== null && p > 0 && p < uc) add(c, 'perte', 'Prix affiché (' + formatEuro(p) + ') inférieur au coût d\'achat (' + formatEuro(uc) + ')');
+        if (!c.lotId && !(c.photos || []).length) add(c, 'photo', 'Aucune photo');
+        if (!c.lotId && uc !== null && p > 0 && p < uc) add(c, 'perte', 'Prix affiché (' + formatEuro(p) + ') inférieur au coût d\'achat (' + formatEuro(uc) + ')');
         if (c.reserveDepuis) { const d = listDaysSince(c.reserveDepuis); if (d !== null && d > RESERVE_ALERT_DAYS) add(c, 'reserve', 'Réservée depuis ' + d + ' jours'); }
       });
       const groups = new Map();
-      sel.forEach(c => { const k = ['licence', 'nom', 'set', 'numero', 'edition', 'langue', 'etat'].map(f => impN(c[f])).join('|'); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(c); });
+      sel.filter(c => !c.lotId).forEach(c => { const k = ['licence', 'nom', 'set', 'numero', 'edition', 'langue', 'etat'].map(f => impN(c[f])).join('|'); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(c); });
       groups.forEach(g => {
         if (g.length < 2) return;
         const ps = [...new Set(g.map(c => parseFloat(c.prixAffiche) || parseFloat(c.prixEstime) || 0))];
         if (ps.length > 1) add(g[0], 'doublon', g.length + ' annonces de la même carte au même état, à des prix différents (' + ps.map(formatEuro).join(', ') + ')');
+      });
+      const lots = new Map();
+      sel.forEach(c => { if (c.lotId) { if (!lots.has(c.lotId)) lots.set(c.lotId, []); lots.get(c.lotId).push(c); } });
+      lots.forEach(lines => {
+        const first = lines[0], nom = 'Lot de ' + lotQty(lines) + ' cartes', tot = lotTotalC(lines) / 100, C = lotCost(lines);
+        if (!lines.some(c => (c.photos || []).length)) add(first, 'photo', 'Aucune photo dans ce lot', nom);
+        if (C.cost > 0 && tot > 0 && tot < C.cost - 0.005) add(first, 'perte', 'Prix du lot (' + formatEuro(tot) + ') inférieur au coût d\'achat (' + formatEuro(C.cost) + ')', nom);
+        if (new Set(lines.map(c => c.plateforme || '')).size > 1) add(first, 'lot', 'Les cartes du lot sont sur des plateformes différentes', nom);
       });
       cards.filter(c => c.statut === 'Vendu').forEach(c => {
         if (!(parseFloat(c.prixVendu) > 0)) add(c, 'vente', 'Vente enregistrée sans prix');
@@ -1976,6 +1988,222 @@
       const q = parseInt(c.qte) || 1, pa = parseFloat(c.prixAffiche), pv = parseFloat(c.prixVendu);
       if (pa > 0 && pv >= 0) out.push('affiché ' + formatEuro(pa) + ' → vendu ' + formatEuro(pv / q) + ' / carte');
       return out.join(' · ');
+    }
+
+
+    // ===== Annonce de lot : des lignes « En vente » liées par un identifiant ; le prix du lot est la somme des prix des lignes =====
+    let listingLotId = null;
+    const LOT = { also: [] };
+    const lotNewId = () => 'lot_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const lotLines = id => cards.filter(c => c.lotId === id && c.statut === 'En vente');
+    const lotQty = lines => lines.reduce((s, c) => s + (parseInt(c.qte) || 1), 0);
+    const lotTotalC = lines => Math.round(lines.reduce((s, c) => s + (parseFloat(c.prixAffiche) || 0) * (parseInt(c.qte) || 1), 0) * 100);   // en centimes
+    // coût d'achat des lignes dont le coût est connu (en euros) et nombre de cartes sans coût
+    function lotCost(lines) { let cost = 0, without = 0; lines.forEach(c => { const uc = listUnitCost(c), q = parseInt(c.qte) || 1; if (uc === null) without += q; else cost += uc * q; }); return { cost, without }; }
+    // retire du lot les lignes qui ne sont plus « En vente » et dissout les lots de moins de deux lignes
+    function lotCleanup() {
+      const by = new Map();
+      cards.forEach(c => { if (!c.lotId) return; if (c.statut !== 'En vente') { delete c.lotId; return; } if (!by.has(c.lotId)) by.set(c.lotId, []); by.get(c.lotId).push(c); });
+      by.forEach(l => { if (l.length < 2) l.forEach(c => delete c.lotId); });
+    }
+    // répartit un nouveau total (en centimes) entre les lignes, au prorata de leurs poids ; prix par carte à 4 décimales
+    function lotSetPrices(lines, totalC, weights, motif) {
+      const alloc = saleAllocate(totalC, weights);
+      lines.forEach((c, i) => { const q = parseInt(c.qte) || 1, old = parseFloat(c.prixAffiche) || null; c.prixAffiche = Math.round(alloc[i] / q * 100) / 10000; priceLog(c, c.prixAffiche, motif, old); });
+    }
+    const lotWeights = lines => lines.map(c => (parseFloat(c.prixAffiche) || 0) * (parseInt(c.qte) || 1));
+    // éléments de l'onglet Alertes : une annonce simple = une ligne, un lot = un seul élément
+    function alertItems() {
+      const items = [], groups = new Map();
+      cards.filter(c => c.statut === 'En vente').forEach(c => {
+        const o = { ...c, d: getDaysListed(c) ?? 0, level: getAlertLevel(c) };
+        if (c.lotId) { if (!groups.has(c.lotId)) groups.set(c.lotId, []); groups.get(c.lotId).push(o); } else items.push(o);
+      });
+      const rank = { 'Urgent': 2, 'À relancer': 1, 'OK': 0 };
+      groups.forEach((lines, id) => {
+        const reserved = lines.every(l => l.reserveDepuis), rd = lines.map(l => l.reserveDepuis).filter(Boolean).sort()[0] || '';
+        const level = reserved ? 'OK' : lines.reduce((w, l) => (rank[l.level] > rank[w] ? l.level : w), 'OK');
+        items.push({ lot: true, id, lines, level, reserved, reserveDepuis: rd, d: Math.max(...lines.map(l => l.d)) });
+      });
+      return items.sort((a, b) => b.d - a.d);
+    }
+    function lotAlertCard(c) {
+      const n = lotQty(c.lines), tot = lotTotalC(c.lines), lic = [...new Set(c.lines.map(l => l.licence).filter(Boolean))].join(' / '), plat = c.lines[0].plateforme || '';
+      let badge = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-500">OK · ${c.d}j</span>`;
+      if (c.reserved) badge = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-500/15 text-sky-500">🔒 Réservé · ${listDaysSince(c.reserveDepuis) ?? 0}j</span>`;
+      else if (c.level === 'Urgent') badge = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/15 text-rose-500">🚨 Urgent · ${c.d}j</span>`;
+      else if (c.level === 'À relancer') badge = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-500">⚠️ À relancer · ${c.d}j</span>`;
+      const id = esc2(c.id), b = 'tap-btn py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5', bo = b + ' border border-slate-200 dark:border-obs-border';
+      return `
+          <div class="rounded-2xl bg-white dark:bg-obs-card border border-slate-200/80 dark:border-obs-border p-4 shadow-sm flex flex-col justify-between space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">${badge}<span class="text-xs font-semibold text-slate-400">${esc2(plat)}</span></div>
+                <h4 class="text-sm font-bold mt-1.5 truncate">Lot de ${n} carte${n > 1 ? 's' : ''}</h4>
+                <p class="text-xs text-slate-500 truncate">${esc2(lic)} · ${c.lines.length} lignes</p>
+              </div>
+              <div class="text-right shrink-0"><p class="text-[10px] text-slate-400">Prix du lot</p><p class="text-base font-extrabold font-mono text-obs-orange">${formatEuro(tot / 100)}</p></div>
+            </div>
+            <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 dark:border-obs-border">
+              ${c.reserved ? `<button onclick="toggleLotReserve('${id}')" class="${b} bg-sky-500/15 text-sky-600 dark:text-sky-400"><span>Annuler la réservation</span></button>` : `<button onclick="bumpLot('${id}')" class="${b} bg-amber-500/15 text-amber-600 dark:text-amber-400"><svg class="w-3.5 h-3.5"><use href="#ic-refresh"/></svg><span>-10% &amp; Relancer</span></button>`}
+              <button onclick="lotSell('${id}')" class="${b} bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"><svg class="w-3.5 h-3.5"><use href="#ic-check"/></svg><span>Vendu</span></button>
+              <button onclick="lotPriceEdit('${id}')" class="${bo}"><span>Modifier le prix du lot</span></button>
+              ${c.reserved ? '<span></span>' : `<button onclick="toggleLotReserve('${id}')" class="${bo}"><span>Réserver</span></button>`}
+              <button onclick="lotTextOpen('${id}')" class="${bo}"><span>Texte de l'annonce</span></button>
+              <button onclick="lotDissolve('${id}')" class="${bo}"><span>Dissoudre le lot</span></button>
+            </div>
+          </div>
+        `;
+    }
+
+    // Texte d'annonce du lot (titre et description)
+    function lotText(lines) {
+      const n = lotQty(lines), lic = [...new Set(lines.map(c => c.licence).filter(Boolean))], sets = [...new Set(lines.map(c => c.set).filter(Boolean))], tot = lotTotalC(lines);
+      const title = 'Lot de ' + n + ' cartes ' + (lic.length && lic.length <= 2 ? lic.join(' / ') : 'à collectionner') + (sets.length === 1 ? ' - ' + sets[0] : '');
+      const desc = 'Lot de ' + n + ' carte' + (n > 1 ? 's' : '') + (lic.length === 1 ? ' ' + lic[0] : '') + '\n\n' +
+        lines.map(c => '• ' + (parseInt(c.qte) || 1) + '× ' + c.nom + (c.numero ? ' (' + c.numero + ')' : '') + ' — ' + ([c.set, c.etat, c.langue].filter(Boolean).join(' · ') || 'état non précisé') + (c.notes ? ' — ' + c.notes : '')).join('\n') +
+        (tot > 0 ? '\n\nPrix du lot : ' + formatEuro(tot / 100) : '') +
+        '\n\nEnvoi rapide et soigné (sleeves + toploader rigide + enveloppe à bulles).\nN\'hésite pas à me demander des photos supplémentaires.';
+      return { title, desc };
+    }
+    function lotTextOpen(id) {
+      const lines = lotLines(id); if (lines.length < 2) { showToast('Ce lot n\'existe plus', 'bg-amber-400'); return; }
+      listingLotId = id; listingCardId = null;
+      const t = lotText(lines);
+      document.getElementById('genTitleInput').value = t.title; document.getElementById('genDescInput').value = t.desc;
+      document.getElementById('lpPlatRow').classList.add('hidden'); document.getElementById('lpPhotoBtn').textContent = '📷 Partager les photos du lot (10 maximum)';
+      renderAlso();
+      document.getElementById('listingModalOverlay').classList.remove('overlay-closed');
+    }
+    async function lotShare(id) {
+      const lines = lotLines(id), bases = [];
+      for (let k = 0; k < 3 && bases.length < 10; k++) lines.forEach(c => { if (bases.length < 10 && (c.photos || [])[k]) bases.push({ b: c.photos[k], n: c.nom }); });
+      if (!bases.length) { showToast('Aucune photo dans ce lot', 'bg-amber-400'); return; }
+      const files = [];
+      for (const [i, x] of bases.entries()) { const u = await phFetch(x.b + '.jpg'); if (!u) continue; files.push(new File([await (await fetch(u)).blob()], 'lot-' + (i + 1) + '.jpg', { type: 'image/jpeg' })); }
+      if (!files.length) { showToast('Photos indisponibles (connexion ?)', 'bg-rose-500'); return; }
+      try {
+        if (navigator.canShare && navigator.canShare({ files })) await navigator.share({ files, title: 'Lot de cartes' });
+        else files.forEach(f => { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); });
+      } catch (e) { /* partage annulé */ }
+    }
+
+    // Création d'un lot depuis la sélection
+    function selLotCreate() {
+      const lines = cards.filter(c => INV.sel.has(c.id));
+      if (lines.length < 2) { showToast('Sélectionne au moins deux lignes', 'bg-amber-400'); return; }
+      if (lines.some(c => c.statut === 'Vendu')) { showToast('Les cartes vendues ne peuvent pas entrer dans un lot', 'bg-amber-400'); return; }
+      const inLot = lines.filter(c => c.lotId);
+      if (inLot.length) { showToast(inLot.length + ' ligne' + (inLot.length > 1 ? 's sont' : ' est') + ' déjà dans un lot : dissous-le d\'abord', 'bg-amber-400'); return; }
+      LOT.lines = lines; LOT.also = [];
+      uiModal('lotModal', 'Annonce de lot', '');
+      const inp = 'w-full px-3.5 py-2.5 rounded-xl font-mono bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border', lab = 'block text-xs font-medium text-slate-500 mb-1';
+      const base = lines.reduce((s, c) => s + (parseFloat(c.prixAffiche) || parseFloat(c.prixEstime) || 0) * (parseInt(c.qte) || 1), 0);
+      $s('lotModalBody').innerHTML =
+        '<p class="text-sm font-semibold">' + lines.length + ' ligne' + (lines.length > 1 ? 's' : '') + ' · ' + lotQty(lines) + ' cartes</p>' +
+        '<p class="text-[11px] text-slate-400">Les lignes passent « En vente » avec le prix du lot réparti au prorata de la cote. Pour n\'en mettre que 2 sur 5, utilise d\'abord « Séparer ».</p>' +
+        '<div class="grid grid-cols-2 gap-2"><div><label class="' + lab + '">Plateforme</label><select id="lot_plat" onchange="lotRenderAlso()" class="' + inp + '">' + ($s('qsPlatform') ? $s('qsPlatform').innerHTML : '') + '</select></div>' +
+        '<div><label class="' + lab + '">Prix du lot (€)</label><input type="number" id="lot_price" min="0" step="any" inputmode="decimal" value="' + (base ? Math.round(base * 100) / 100 : '') + '" oninput="lotRecalc()" placeholder="0.00" class="' + inp + '" /></div></div>' +
+        '<div id="lot_also"></div><p id="lot_info" class="text-xs"></p>' +
+        '<div class="grid grid-cols-2 gap-2 pt-1"><button onclick="$s(\'lotModal\').remove()" class="tap-btn py-2.5 rounded-xl text-xs font-bold border border-slate-200 dark:border-obs-border">Annuler</button><button onclick="lotCreateApply()" class="tap-btn py-2.5 rounded-xl text-xs font-bold bg-emerald-500 text-white">Mettre en vente</button></div>';
+      const pl = $s('lot_plat'); if (pl) pl.value = 'Vinted';
+      lotRenderAlso(); lotRecalc();
+    }
+    function lotRenderAlso() {
+      const box = $s('lot_also'); if (!box) return; const main = $s('lot_plat').value;
+      LOT.also = LOT.also.filter(p => p !== main);
+      box.innerHTML = '<p class="text-xs font-medium text-slate-500 mb-1">Aussi publié sur</p><div class="flex flex-wrap gap-2">' + LIST_PLATFORMS.filter(p => p !== main).map(p =>
+        '<button type="button" data-p="' + esc2(p) + '" onclick="lotToggleAlso(this.dataset.p)" class="tap-btn px-3 py-1.5 rounded-full text-xs font-bold border ' + (LOT.also.includes(p) ? 'bg-sky-500 text-white border-sky-500' : 'border-slate-200 dark:border-obs-border') + '">' + esc2(p) + '</button>').join('') + '</div>';
+    }
+    function lotToggleAlso(p) { if (!LIST_PLATFORMS.includes(p)) return; LOT.also = LOT.also.includes(p) ? LOT.also.filter(x => x !== p) : [...LOT.also, p]; lotRenderAlso(); }
+    function lotRecalc() {
+      const el = $s('lot_info'); if (!el || !LOT.lines) return;
+      const price = parseFloat($s('lot_price').value), C = lotCost(LOT.lines); if (!isFinite(price) || C.cost <= 0) { el.textContent = ''; return; }
+      const m = price - C.cost;
+      el.textContent = 'Coût d\'achat : ' + formatEuro(C.cost) + (C.without ? ' (hors ' + C.without + ' carte' + (C.without > 1 ? 's' : '') + ' sans prix d\'achat)' : '') + ' · marge avant frais : ' + (m >= 0 ? '+' : '') + formatEuro(m);
+      el.className = 'text-xs ' + (m >= 0 ? 'text-slate-500' : 'text-rose-500 font-semibold');
+    }
+    function lotCreateApply() {
+      const lines = (LOT.lines || []).filter(c => cards.includes(c)), price = parseFloat($s('lot_price').value), plat = $s('lot_plat').value;
+      if (lines.length < 2 || lines.some(c => c.statut === 'Vendu' || c.lotId)) { showToast('La sélection a changé : recommence', 'bg-amber-400'); return; }
+      if (!(price > 0)) { showToast('Saisis le prix du lot', 'bg-rose-500'); return; }
+      const C = lotCost(lines);
+      if (C.cost > 0 && price < C.cost && !confirm('Le prix du lot (' + formatEuro(price) + ') est inférieur à ton coût d\'achat (' + formatEuro(C.cost) + ').\n\nMettre en vente quand même ?')) return;
+      const id = lotNewId(), today = getTodayStr(), cote = lines.map(c => (parseFloat(c.prixEstime) || 0) * (parseInt(c.qte) || 1));
+      const was = lines.map(c => c.statut);
+      lines.forEach((c, i) => {
+        c.statut = 'En vente'; c.plateforme = plat; c.lotId = id; delete c.reserveDepuis;
+        if (was[i] !== 'En vente' || !c.dateMiseEnVente) c.dateMiseEnVente = today;
+        c.dateRelance = ''; if (LOT.also.length) c.aussiSur = [...LOT.also]; else delete c.aussiSur;
+      });
+      // le premier calcul fixe les prix ; l'historique retient « mise en vente » ou « modification » selon l'état d'origine
+      const alloc = saleAllocate(Math.round(price * 100), cote.some(x => x > 0) ? cote : lines.map(c => parseInt(c.qte) || 1));
+      lines.forEach((c, i) => { const q = parseInt(c.qte) || 1, old = was[i] === 'En vente' ? (parseFloat(c.prixAffiche) || null) : null; c.prixAffiche = Math.round(alloc[i] / q * 100) / 10000; priceLog(c, c.prixAffiche, was[i] === 'En vente' ? 'modification' : 'mise en vente', old); });
+      INV.sel.clear(); saveState(); $s('lotModal').remove(); refreshAll();
+      showToast('Lot mis en vente : ' + lotQty(lines) + ' cartes · ' + formatEuro(price));
+      lotTextOpen(id);
+    }
+
+    // Actions sur un lot (onglet Alertes)
+    function bumpLot(id) {
+      const lines = lotLines(id); if (lines.length < 2) return;
+      if (lines.some(c => c.reserveDepuis)) { showToast('Lot réservé : annule la réservation pour relancer', 'bg-amber-400'); return; }
+      const T = lotTotalC(lines) / 100, nt = Math.max(1, Math.round(T * 0.9 * 2) / 2), C = lotCost(lines);
+      if (C.cost > 0 && nt < C.cost && !confirm('Le prix relancé du lot (' + formatEuro(nt) + ') est inférieur à ton coût d\'achat (' + formatEuro(C.cost) + ').\n\nRelancer quand même ?')) return;
+      lotSetPrices(lines, Math.round(nt * 100), lotWeights(lines), 'relance');
+      lines.forEach(c => { c.dateRelance = getTodayStr(); });
+      saveState(); refreshAll(); showToast('Lot relancé à ' + formatEuro(nt) + (T !== nt ? ' (avant : ' + formatEuro(T) + ')' : ''));
+    }
+    const LOTP = { id: null };
+    function lotPriceEdit(id) {
+      const lines = lotLines(id); if (lines.length < 2) return;
+      LOTP.id = id; uiModal('lotPriceModal', 'Modifier le prix du lot', '');
+      const cur = lotTotalC(lines) / 100;
+      $s('lotPriceModalBody').innerHTML = '<p class="text-xs text-slate-500">Lot de ' + lotQty(lines) + ' cartes · prix actuel ' + formatEuro(cur) + '</p>' +
+        '<div><label class="block text-xs font-medium text-slate-500 mb-1">Nouveau prix du lot (€)</label><input type="number" id="lp_price" min="0" step="any" inputmode="decimal" value="' + cur + '" class="w-full px-3.5 py-2.5 rounded-xl font-mono bg-slate-50 dark:bg-obs-elevated border border-slate-200 dark:border-obs-border" /></div>' +
+        '<div class="grid grid-cols-2 gap-2 pt-1"><button onclick="$s(\'lotPriceModal\').remove()" class="tap-btn py-2.5 rounded-xl text-xs font-bold border border-slate-200 dark:border-obs-border">Annuler</button><button onclick="lotPriceApply()" class="tap-btn py-2.5 rounded-xl text-xs font-bold bg-emerald-500 text-white">Enregistrer</button></div>';
+    }
+    function lotPriceApply() {
+      const lines = lotLines(LOTP.id), p = parseFloat($s('lp_price').value); if (lines.length < 2) return;
+      if (!(p > 0)) { showToast('Saisis un prix supérieur à 0', 'bg-rose-500'); return; }
+      const C = lotCost(lines);
+      if (C.cost > 0 && p < C.cost && !confirm('Ce prix (' + formatEuro(p) + ') est inférieur à ton coût d\'achat (' + formatEuro(C.cost) + ').\n\nEnregistrer quand même ?')) return;
+      const before = lotTotalC(lines) / 100;
+      lotSetPrices(lines, Math.round(p * 100), lotWeights(lines), 'modification'); lines.forEach(c => { c.dateRelance = getTodayStr(); });
+      saveState(); $s('lotPriceModal').remove(); refreshAll(); showToast('Prix du lot : ' + formatEuro(p) + (before !== p ? ' (avant : ' + formatEuro(before) + ')' : ''));
+    }
+    function toggleLotReserve(id) {
+      const lines = lotLines(id); if (lines.length < 2) return;
+      if (lines.every(c => c.reserveDepuis)) { lines.forEach(c => delete c.reserveDepuis); showToast('Réservation du lot annulée'); }
+      else { lines.forEach(c => { c.reserveDepuis = getTodayStr(); }); showToast('Lot réservé'); }
+      saveState(); refreshAll();
+    }
+    function lotDissolve(id) {
+      const lines = lotLines(id); if (!lines.length) return;
+      if (!confirm('Dissoudre ce lot de ' + lotQty(lines) + ' cartes ?\n\nLes cartes restent en vente, chacune avec son prix actuel.')) return;
+      lines.forEach(c => delete c.lotId); saveState(); refreshAll(); showToast('Lot dissous');
+    }
+    function lotRemoveLine(cardId) {
+      const c = cards.find(x => x.id === cardId); if (!c || !c.lotId) return;
+      if (!confirm('Retirer cette carte du lot ?\n\nElle reste en vente avec son prix actuel ; le prix du lot baisse d\'autant.')) return;
+      delete c.lotId; saveState(); refreshAll(); renderLotBox(cardId); showToast('Carte retirée du lot');
+    }
+    // Vendre le lot : vente multi-cartes préremplie avec toutes les lignes et le prix du lot
+    function lotSell(id) {
+      const lines = lotLines(id); if (lines.length < 2) return;
+      INV.selMode = true; INV.sel = new Set(lines.map(c => c.id)); selSellMulti();
+      const ms = $s('ms_plat'); if (ms) ms.value = lines[0].plateforme || 'Vinted';
+      $s('ms_global').value = lotTotalC(lines) / 100; msSpreadGlobal();
+    }
+    // Fiche d'une carte : appartenance à un lot
+    function renderLotBox(id) {
+      const box = $s('f_lot'); if (!box) return;
+      const c = id ? cards.find(x => x.id === id) : null, lines = c && c.lotId ? lotLines(c.lotId) : [];
+      if (!c || lines.length < 2) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+      box.classList.remove('hidden');
+      box.innerHTML = '<p class="text-xs font-bold mb-1">Fait partie d\'un lot de ' + lotQty(lines) + ' cartes</p><p class="text-[11px] text-slate-500 mb-2">Prix du lot : ' + formatEuro(lotTotalC(lines) / 100) + '</p>' +
+        '<div class="grid grid-cols-2 gap-2"><button type="button" data-id="' + esc2(c.lotId) + '" onclick="lotTextOpen(this.dataset.id)" class="tap-btn py-2 rounded-lg text-xs font-bold border border-slate-200 dark:border-obs-border">Texte de l\'annonce</button>' +
+        '<button type="button" data-id="' + esc2(c.id) + '" onclick="lotRemoveLine(this.dataset.id)" class="tap-btn py-2 rounded-lg text-xs font-bold border border-slate-200 dark:border-obs-border">Retirer du lot</button></div>';
     }
 
     // Vente rapide : le prix suit la quantité tant qu'on ne l'a pas saisi, et le bénéfice de la vente s'affiche en direct
@@ -2135,6 +2363,7 @@
     }
 
     function saveState() {
+      lotCleanup();
       if (window.sbHook) sbHook();
       if (!SB.s) return;   // mode démo : rien n'est enregistré
       try {
@@ -2249,6 +2478,7 @@
           <select id="selLoc" onchange="selApply('emplacement', this)" class="${st}"></select>
           <select id="selPlat" onchange="selApply('plateforme', this)" class="${st}"><option value="">Plateforme…</option>${['Vinted', 'Cardmarket', 'eBay', 'Leboncoin', 'Main propre'].map(p => `<option>${p}</option>`).join('')}</select>
           <button onclick="selSellMulti()" class="tap-btn px-3 py-2 rounded-xl text-xs font-bold bg-emerald-500 text-white">Vendre la sélection</button>
+          <button onclick="selLotCreate()" class="tap-btn px-3 py-2 rounded-xl text-xs font-bold border border-slate-200 dark:border-obs-border">Annonce de lot</button>
           <button onclick="selRegroup()" class="tap-btn px-3 py-2 rounded-xl text-xs font-bold border border-slate-200 dark:border-obs-border">Regrouper</button>
           <button onclick="selSplitCost()" class="tap-btn px-3 py-2 rounded-xl text-xs font-bold border border-slate-200 dark:border-obs-border">Coût du lot</button>
           <button onclick="selDelete()" class="tap-btn px-3 py-2 rounded-xl text-xs font-bold text-rose-500 border border-rose-500/40">Supprimer</button></div>`;
@@ -2329,7 +2559,7 @@
       'moveCardLocation', 'quickSetSortField', 'finalizeSortCard', 'inlineChangeStatus', 'cycleMobileStatus', 'duplicateCard', 'deleteCardById',
       'saveThresholds', 'bumpListing', 'openCardModal', 'saveCardForm', 'deleteCurrentFormCard', 'openSellModal', 'confirmQuickSell',
       'handleExcelImport', 'parseExcelFile', 'phAdd', 'phAddFiles', 'phWebcam', 'phRemove', 'setFormStatus',
-      'trashOpen', 'trashRestore', 'trashRestoreAll', 'trashEmpty', 'snapOpen', 'snapRestore', 'pxRefreshAll', 'pxLookup', 'selSplitCost', 'splitApply', 'selSellMulti', 'msApply', 'salesCancel', 'exOpen', 'exApply', 'exExplodeAll', 'selRegroup', 'exRegroupApply', 'toggleReserve', 'priceEditApply', 'toggleAlso'];
+      'trashOpen', 'trashRestore', 'trashRestoreAll', 'trashEmpty', 'snapOpen', 'snapRestore', 'pxRefreshAll', 'pxLookup', 'selSplitCost', 'splitApply', 'selSellMulti', 'msApply', 'salesCancel', 'exOpen', 'exApply', 'exExplodeAll', 'selRegroup', 'exRegroupApply', 'toggleReserve', 'priceEditApply', 'toggleAlso', 'selLotCreate', 'lotCreateApply', 'bumpLot', 'lotPriceApply', 'toggleLotReserve', 'lotDissolve', 'lotRemoveLine'];
     function demoBlocked() {
       showToast("Mode démo en lecture seule : connecte-toi pour utiliser l'appli", 'bg-amber-400');
       sbOpenAuth('login'); setTimeout(() => { try { refreshAll(); } catch (e) {} }, 0);
@@ -2581,7 +2811,7 @@
     }
 
     // ===== Pied de page, version et textes légaux =====
-    const APP_VERSION = '0.5.7';
+    const APP_VERSION = '0.5.8';
     const APP_BUILD = '2026-12-14';
     // ⚠ À COMPLÉTER avec tes informations réelles (elles s'affichent dans les mentions légales).
     const SITE_INFO = {
@@ -2672,6 +2902,16 @@
 
     // Notes de version : une entrée par version, la plus récente en premier (à tenir à jour avec CHANGELOG.md).
     const PATCH_NOTES = [
+      { v: '0.5.8', d: '2026-12-22', titre: 'Annonce de lot', sections: [
+        { t: 'Nouveautés', i: [
+          "« Annonce de lot » dans la sélection multiple : tu choisis la plateforme et le prix du lot, réparti entre les cartes au prorata de la cote. Les cartes passent en vente et un titre et une description du lot sont générés, prêts à copier, avec le partage de jusqu'à 10 photos.",
+          "Un lot ne forme qu'une seule alerte dans l'onglet Alertes, avec ses boutons : relancer (-10 % sur le total), vendu (vente de plusieurs cartes préremplie au prix du lot), modifier le prix du lot, réserver, voir le texte de l'annonce et dissoudre le lot.",
+          "Dans la fiche d'une carte, un encart indique le lot dont elle fait partie et permet de l'en retirer. Une carte qui n'est plus en vente sort automatiquement du lot.",
+          "Le bloc « À vérifier » juge un lot dans son ensemble : photos, prix du lot par rapport au coût d'achat, plateformes différentes.",
+          "Import et export : colonne « N° de lot » en fin de fichier.",
+          "À la vente de plusieurs cartes annoncées ailleurs, le rappel « Retire les autres annonces » les regroupe."
+        ] }
+      ] },
       { v: '0.5.7', d: '2026-12-20', titre: 'Tableau de bord : à faire, périodes et dépenses', sections: [
         { t: 'Nouveautés', i: [
           "Bloc « À faire » en haut du tableau de bord : cartes à trier, annonces à relancer, points à vérifier et lignes identiques à regrouper, chacun s'ouvre d'un toucher.",
@@ -3131,6 +3371,7 @@
         body: JSON.stringify({ prefixes: gone.flatMap(b => [b + '.jpg', b + '_t.jpg']) }) })).catch(() => {});
     }
     async function phShare() {
+      if (listingLotId) return lotShare(listingLotId);
       const c = cards.find(x => x.id === listingCardId);
       if (!c || !(c.photos || []).length) { showToast('Aucune photo pour cette carte', 'bg-amber-400'); return; }
       const files = [];
@@ -3232,13 +3473,11 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
     }
 
     function refreshAll() {
+      lotCleanup();
       checkBackupReminder();
       const toSortCount = cards.filter(c => c.statut === 'À trier').length;
       const totalQty = cards.reduce((s, c) => s + (parseInt(c.qte) || 1), 0);
-      const alertActionCount = cards.filter(c => {
-        const l = getAlertLevel(c);
-        return l === 'À relancer' || l === 'Urgent';
-      }).length;
+      const alertActionCount = alertItems().filter(i => i.level === 'À relancer' || i.level === 'Urgent').length;
 
       document.getElementById('deskBadgeSort').textContent = toSortCount;
       document.getElementById('deskBadgeInv').textContent = totalQty;
@@ -3307,7 +3546,7 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
       const items = [], plural = (n, s, p) => n + ' ' + (n > 1 ? p : s);
       const toSort = cards.filter(c => c.statut === 'À trier').reduce((s, c) => s + (parseInt(c.qte) || 1), 0);
       if (toSort) items.push({ txt: plural(toSort, 'carte à trier', 'cartes à trier'), go: "switchTab('sort')" });
-      let rel = 0, urg = 0; cards.forEach(c => { const l = getAlertLevel(c); if (l === 'À relancer') rel++; else if (l === 'Urgent') urg++; });
+      let rel = 0, urg = 0; alertItems().forEach(it => { if (it.level === 'À relancer') rel++; else if (it.level === 'Urgent') urg++; });
       if (rel + urg) items.push({ txt: plural(rel + urg, 'annonce à relancer', 'annonces à relancer') + (urg ? ' (dont ' + plural(urg, 'urgente', 'urgentes') + ')' : ''), go: "switchTab('alerts')" });
       const iss = listingIssues().length; if (iss) items.push({ txt: plural(iss, 'point à vérifier', 'points à vérifier'), go: "switchTab('alerts')" });
       const mg = dashMergeable().absorbable; if (mg) items.push({ txt: plural(mg, 'ligne identique peut être regroupée', 'lignes identiques peuvent être regroupées'), go: 'dashRegroup()' });
@@ -4211,10 +4450,7 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
 
     function renderAlerts() {
       renderListingIssues();
-      const listings = cards
-        .filter(c => c.statut === 'En vente')
-        .map(c => ({ ...c, d: getDaysListed(c) ?? 0, level: getAlertLevel(c) }))
-        .sort((a, b) => b.d - a.d);
+      const listings = alertItems();
 
       let ok = 0, rel = 0, urg = 0;
       listings.forEach(item => {
@@ -4234,6 +4470,7 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
       }
 
       grid.innerHTML = listings.map(c => {
+        if (c.lot) return lotAlertCard(c);
         let badge = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-500">OK · ${c.d}j</span>`;
         if (c.reserveDepuis) badge = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-500/15 text-sky-500">🔒 Réservée · ${listDaysSince(c.reserveDepuis) ?? 0}j</span>`;
         else
@@ -4352,7 +4589,7 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
         document.getElementById('f_qte').value = 1;
         document.getElementById('f_deleteBtn').classList.add('hidden');
       }
-      exRenderSiblings(id); renderPriceHistory(id); EX.formSnap = exFormState();
+      exRenderSiblings(id); renderPriceHistory(id); renderLotBox(id); EX.formSnap = exFormState();
       document.getElementById('cardModalOverlay').classList.remove('overlay-closed');
     }
 
@@ -4487,7 +4724,8 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
     function openListingModal(id) {
       const c = cards.find(x => x.id === id);
       if (!c) return;
-      listingCardId = id;
+      listingCardId = id; listingLotId = null;
+      document.getElementById('lpPlatRow').classList.remove('hidden'); document.getElementById('lpPhotoBtn').textContent = '📷 Partager les photos de la carte';
       renderListing(c.plateforme === 'Cardmarket' ? 'Cardmarket' : 'Vinted');
       document.getElementById('listingModalOverlay').classList.remove('overlay-closed');
     }
@@ -4532,6 +4770,7 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
     }
 
     function closeListingModal() {
+      listingLotId = null;
       document.getElementById('listingModalOverlay').classList.add('overlay-closed');
     }
 
@@ -4623,7 +4862,8 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
       { f: 'prixAchat', label: 'Prix d\'achat (€ / carte)', al: ['Prix d\'achat (€ / carte)', 'Prix d\'achat'], opt: true },
       { f: 'fraisAchat', label: 'Frais d\'achat (€ / carte)', al: ['Frais d\'achat (€ / carte)', 'Frais d\'achat'], opt: true },
       { f: 'venteId', label: 'N° de vente', al: ['N° de vente', 'Numéro de vente', 'Vente'], opt: true },
-      { f: 'dateAchat', label: 'Date d\'achat', al: ['Date d\'achat', 'Acheté le'], opt: true }
+      { f: 'dateAchat', label: 'Date d\'achat', al: ['Date d\'achat', 'Acheté le'], opt: true },
+      { f: 'lotId', label: 'N° de lot', al: ['N° de lot', 'Numéro de lot', 'Lot'], opt: true }
     ];
 
     // Nombre : accepte 1234.56, 1 234,56 €, 1.234,56, 1,234.56 ; renvoie { n, bad }
@@ -4717,6 +4957,8 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
       if (!c.dateAchat) delete c.dateAchat;
       const vid = str('venteId', 60);
       if (statut === 'Vendu' && c.emplacement) { c.ancienEmplacement = c.emplacement; c.emplacement = ''; }
+      const lid = str('lotId', 60);
+      if (statut === 'En vente' && lid) { if (/^[\w.\-]{1,60}$/.test(lid)) c.lotId = lid; else warn('n° de lot invalide « ' + shown(lid) + ' » : ignoré'); }
       if (statut === 'Vendu' && vid) { if (/^[\w.\-]{1,60}$/.test(vid)) c.venteId = vid; else warn('n° de vente invalide « ' + shown(vid) + ' » : ignoré'); }
       if (statut === 'Vendu') {
         if (c.prixVendu === null) warn('vendu sans prix de vente : non compté dans le chiffre d\'affaires');
@@ -4800,6 +5042,7 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
         if (statut === 'Vendu' && /^[\w.\-]{1,60}$/.test(s(o.venteId, 60))) c.venteId = s(o.venteId, 60);
         if (statut === 'Vendu' && s(o.ancienEmplacement, 100)) c.ancienEmplacement = s(o.ancienEmplacement, 100);
         if (typeof o.dateAchat === 'string' && impDate(o.dateAchat).v) c.dateAchat = impDate(o.dateAchat).v;
+        if (statut === 'En vente' && /^[\w.\-]{1,60}$/.test(s(o.lotId, 60))) c.lotId = s(o.lotId, 60);
         if (Array.isArray(o.prixHistorique)) {
           const hh = o.prixHistorique.filter(e => e && typeof e === 'object' && typeof e.d === 'string' && impDate(e.d).v && typeof e.p === 'number' && isFinite(e.p) && e.p > 0 && ['mise en vente', 'relance', 'modification', 'fiche'].includes(e.m)).slice(-40).map(e => ({ d: impDate(e.d).v, p: e.p, m: e.m }));
           if (hh.length) c.prixHistorique = hh;
@@ -4911,7 +5154,7 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
         }
         const stamp = Date.now(), ns = 'vte_i' + stamp.toString(36) + '_';
         // numéros de vente d'un fichier externe (1, 2, 3…) : préfixés pour ne jamais se mélanger aux ventes existantes ; ceux de l'appli (vte_…) sont conservés
-        const fresh = plan.add.map((c, i) => { const n = P.kind === 'json' ? { ...c } : { ...c, id: 'imp_' + stamp + '_' + i }; if (n.venteId && !/^vte_/.test(n.venteId)) n.venteId = ns + n.venteId; return n; });
+        const fresh = plan.add.map((c, i) => { const n = P.kind === 'json' ? { ...c } : { ...c, id: 'imp_' + stamp + '_' + i }; if (n.venteId && !/^vte_/.test(n.venteId)) n.venteId = ns + n.venteId; if (n.lotId && !/^lot_/.test(n.lotId)) n.lotId = 'lot_i' + stamp.toString(36) + '_' + n.lotId; return n; });
         plan.bump.forEach(b => { b.card.qte = (parseInt(b.card.qte) || 1) + b.qty; });
         if (mode === 'replace') cards = fresh; else cards.push(...fresh);
         const locs = P.kind === 'json' ? [...(P.locations || []), ...fresh.map(c => c.emplacement)] : fresh.map(c => c.emplacement);
@@ -4975,7 +5218,8 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
         ['Emplacement', c => txt(c.emplacement || (c.statut === 'Vendu' ? c.ancienEmplacement : '') || '')], ['Notes', c => txt(c.notes)],
         ['Frais de plateforme (€)', c => nb(c.fraisPlateforme)], ['Frais de port (€)', c => nb(c.fraisPort)], ['Prix d\'achat (€ / carte)', c => nb(c.prixAchat)], ['Frais d\'achat (€ / carte)', c => nb(c.fraisAchat)],
         ['N° de vente', c => txt(c.statut === 'Vendu' ? (c.venteId || '') : '')],
-        ['Date d\'achat', c => c.dateAchat || '']
+        ['Date d\'achat', c => c.dateAchat || ''],
+        ['N° de lot', c => txt(c.statut === 'En vente' ? (c.lotId || '') : '')]
       ];
       return '\uFEFF' + [cols.map(c => c[0]).join(';')].concat(list.map(c => cols.map(col => col[1](c)).join(';'))).join('\r\n') + '\r\n';
     }
@@ -5043,7 +5287,8 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;ma
           'Prix d\'achat (€ / carte)': c.prixAchat ?? '',
           'Frais d\'achat (€ / carte)': c.fraisAchat ?? '',
           'N° de vente': c.statut === 'Vendu' ? (c.venteId || '') : '',
-          'Date d\'achat': c.dateAchat || ''
+          'Date d\'achat': c.dateAchat || '',
+          'N° de lot': c.statut === 'En vente' ? (c.lotId || '') : ''
         }));
         XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(invRows), 'Inventaire');
 

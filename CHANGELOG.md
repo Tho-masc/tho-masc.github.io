@@ -2,6 +2,28 @@
 
 Chaque version est listée avec ce qui a été ajouté, corrigé ou modifié. Le design n'est jamais modifié sans validation.
 
+## 0.5.8 — 22/12/2026 · Annonce de lot
+
+**Ajouté**
+- **Un lot = des lignes « En vente » liées par un identifiant** (`lotId`, dans les données de chaque carte : aucune nouvelle table, aucune migration). Le **prix du lot est la somme des prix de ses lignes** (prix par carte × quantité) : il n'y a jamais deux prix à tenir à jour.
+- **« Annonce de lot »** dans la barre de sélection multiple : fenêtre avec plateforme, prix du lot (proposé à partir des prix affichés, sinon de la cote), coût d'achat et marge en direct, et « Aussi publié sur … ». À la validation, les lignes passent « En vente », la date de mise en vente est posée, le prix est réparti **au prorata de la cote au centime près** (parts égales si aucune cote ; prix par carte à 4 décimales, total exact) et l'historique des prix retient « mise en vente » ou « modification ». Refus clairs : moins de deux lignes, ligne vendue, ligne déjà dans un lot, prix absent ; confirmation sous le coût d'achat.
+- **Texte du lot** dans la fenêtre d'annonce existante (bascule Vinted/Cardmarket masquée) : titre « Lot de N cartes Pokémon - extension » (une ou deux licences, sinon « à collectionner »), description avec la liste (« • 3× Pikachu (58/102) — Set de Base · Bon · FR », notes comprises), prix du lot et mention d'envoi, copie en un geste. **Partage des photos du lot** : une photo par carte d'abord, 10 maximum.
+- **Onglet Alertes** : un lot est **un seul élément** (niveau de sa ligne la plus ancienne, compteurs, badge de l'onglet et bloc « À faire » comptés une fois). Boutons : « -10 % & Relancer » (total arrondi à 0,5 €, réparti proportionnellement aux prix actuels, avertissement sous le coût d'achat, historique « relance » sur chaque ligne), « Vendu », « Modifier le prix du lot », « Réserver » / « Annuler la réservation » (toutes les lignes), « Texte de l'annonce », « Dissoudre le lot ».
+- **Vendre le lot** : ouvre la vente de plusieurs cartes avec les lignes du lot sélectionnées, la plateforme du lot et le prix du lot réparti. La vente garde un numéro de vente commun, l'historique des ventes et les calculs de bénéfice habituels.
+- **Fiche d'une carte** : encart « Fait partie d'un lot de N cartes · prix du lot » avec « Texte de l'annonce » et « Retirer du lot ».
+- **Nettoyage automatique** : une ligne qui n'est plus « En vente » (statut, vente, annulation…) quitte son lot ; un lot de moins de deux lignes est dissous. Vendre une seule carte d'un lot la fait sortir du lot, le reste continue.
+- **« À vérifier »** : un lot est jugé dans son ensemble (une photo sur l'une des lignes suffit, prix du lot comparé au coût d'achat total, plateformes différentes). Plus de faux « sans photo », « sous le coût » ou « doublon de prix » ligne par ligne.
+- **Import et export** : colonne « N° de lot » en dernière position (xlsx, csv, sauvegarde .json). À l'import, les lignes de même numéro forment un lot ; les numéros d'un fichier externe sont préfixés (`lot_i…`), ceux de l'appli (`lot_…`) sont conservés ; numéro invalide ou hors annonce ignoré et signalé.
+
+**Modifié**
+- Rappel « Retire les autres annonces » : les cartes vendues ensemble sur les mêmes plateformes sont regroupées en une ligne (« 3 cartes (dont Pikachu) · Cardmarket »).
+- Les lignes d'un lot ne se regroupent pas avec d'autres lignes (« ligne dans un lot »).
+
+**Sécurité**
+- Nouvelles actions d'écriture (`selLotCreate`, `lotCreateApply`, `bumpLot`, `lotPriceApply`, `toggleLotReserve`, `lotDissolve`, `lotRemoveLine`) bloquées en mode démonstration. Identifiants de lot revalidés à l'import et dans la sauvegarde .json ; tous les textes affichés échappés.
+
+**Inchangé** : design, connexion Supabase, synchronisation, service worker, calculs financiers, ventes, historique des ventes. Cette version clôt le plan d'amélioration.
+
 ## 0.5.7 — 20/12/2026 · Lot 9 : tableau de bord et automatisations
 
 **Ajouté**
